@@ -126,9 +126,12 @@
                     <i class="bi bi-person-circle me-1"></i>
                     <span th:text="${session.clienteLogado.nome}">Cliente</span>
                 </span>
-                <a th:href="@{/portal/logout}" class="btn btn-outline-light btn-sm">
-                    <i class="bi bi-box-arrow-right me-1"></i>Sair
-                </a>
+                <!-- POST com token CSRF (um GET poderia ser disparado por outro site) -->
+                <form th:action="@{/portal/logout}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-outline-light btn-sm">
+                        <i class="bi bi-box-arrow-right me-1"></i>Sair
+                    </button>
+                </form>
             </div>
         </div>
     </div>
@@ -177,6 +180,12 @@
              th:if="${mensagemSucesso}" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i>
             <span th:text="${mensagemSucesso}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+        </div>
+        <div class="alert alert-danger alert-dismissible fade show"
+             th:if="${param.sessaoExpirada}" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <span>Sua sessão expirou ou o formulário estava desatualizado. Tente de novo.</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
         </div>
         <div class="alert alert-danger alert-dismissible fade show"

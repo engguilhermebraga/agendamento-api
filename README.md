@@ -41,13 +41,13 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Dashboard com métricas em tempo real (totais, agendamentos do dia, gráficos)
 
 ### Portal do Cliente (`/portal`)
-- Cadastro e login com autenticação por sessão
+- Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
 - Cancelamento de agendamentos futuros
 
 ### API REST (`/api/v1/`)
-- Autenticação via JWT
+- Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`
 - CRUD completo de todas as entidades
 - Controle de acesso por papel (`ROLE_USER`, `ROLE_ADMIN`)
 - Documentação automática via Swagger UI
@@ -224,7 +224,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 173, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 195, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -284,6 +284,17 @@ Usar o token retornado no header de todas as requisições protegidas:
 Authorization: Bearer <token>
 ```
 
+### Como a segurança está organizada
+
+São duas cadeias de filtros do Spring Security (`SecurityConfig`):
+
+| Cadeia | Caminhos | Autenticação | CSRF |
+|---|---|---|---|
+| API | `/api/**` | Só JWT no header `Authorization`. Sem sessão: o cookie do painel **não** autentica a API. | Desligado (sem cookie de autenticação, não há o que forjar) |
+| Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente; POST sem ele → `403` |
+
+Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
+
 ---
 
 ## API REST
@@ -322,7 +333,7 @@ Base: `/api/v1/`
 ./mvnw test
 ```
 
-**173 testes** distribuídos em 5 camadas:
+**195 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -330,7 +341,7 @@ Base: `/api/v1/`
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização e controle de acesso |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status |
-| Configuração e segurança | JUnit 5 + MockEnvironment | Perfis dev/prod, segredo JWT e credenciais dos usuários por variável de ambiente |
+| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
 ---
 

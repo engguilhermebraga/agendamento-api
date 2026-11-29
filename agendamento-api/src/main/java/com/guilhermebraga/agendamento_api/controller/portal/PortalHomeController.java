@@ -6,6 +6,7 @@ import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -69,6 +70,7 @@ public class PortalHomeController {
     @PostMapping("/login")
     public String login(@RequestParam String email,
                         @RequestParam String senha,
+                        HttpServletRequest request,
                         HttpSession session,
                         RedirectAttributes redirect) {
         Cliente cliente = clienteService.autenticarPorEmailESenha(email, senha);
@@ -76,6 +78,8 @@ public class PortalHomeController {
             redirect.addFlashAttribute("mensagemErro", "E-mail ou senha inválidos.");
             return "redirect:/portal";
         }
+        // Novo id de sessão ao autenticar: evita fixação de sessão
+        request.changeSessionId();
         session.setAttribute("clienteLogado", cliente);
         redirect.addFlashAttribute("mensagemSucesso", "Bem-vindo(a), " + cliente.getNome() + "!");
         return "redirect:/portal";
@@ -99,6 +103,7 @@ public class PortalHomeController {
                             @RequestParam String cpf,
                             @RequestParam String senha,
                             @RequestParam String confirmarSenha,
+                            HttpServletRequest request,
                             HttpSession session,
                             RedirectAttributes redirect,
                             Model model) {
@@ -112,6 +117,7 @@ public class PortalHomeController {
         }
         try {
             Cliente cliente = clienteService.criarPeloPortal(nome, email, telefone, cpf, senha);
+            request.changeSessionId();
             session.setAttribute("clienteLogado", cliente);
             redirect.addFlashAttribute("mensagemSucesso", "Cadastro realizado com sucesso! Bem-vindo(a), " + cliente.getNome() + "!");
             return "redirect:/portal";
@@ -122,11 +128,13 @@ public class PortalHomeController {
     }
 
     /**
-     * Logout — encerra a sessão.
+     * Logout — tira só o cliente da sessão. Painel e portal dividem a mesma sessão HTTP;
+     * invalidá-la inteira derrubaria também o login do admin e o token CSRF.
      */
-    @GetMapping("/logout")
-    public String logout(HttpSession session) {
-        session.invalidate();
+    @PostMapping("/logout")
+    public String logout(HttpServletRequest request, HttpSession session) {
+        session.removeAttribute("clienteLogado");
+        request.changeSessionId();
         return "redirect:/portal";
     }
 }

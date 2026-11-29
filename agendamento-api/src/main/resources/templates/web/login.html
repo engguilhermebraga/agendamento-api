@@ -73,6 +73,10 @@
         <i class="bi bi-exclamation-triangle-fill"></i>
         <span>Usuário ou senha incorretos.</span>
     </div>
+    <div class="alert alert-danger" th:if="${param.expirada}">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>Sua sessão expirou ou o formulário estava desatualizado. Tente de novo.</span>
+    </div>
     <div class="alert alert-success" th:if="${param.logout}">
         <i class="bi bi-check-circle-fill"></i>
         <span>Sessão encerrada com sucesso.</span>
