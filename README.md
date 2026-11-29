@@ -224,7 +224,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 154, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 173, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -259,6 +259,8 @@ A configuração comum fica em `application.properties`, e cada perfil tem o seu
 
 ### Painel Administrativo (Form Login)
 
+Valem **somente nos perfis `dev` e `test`**, quando `ADMIN_*`/`USER_*` não estão definidas. Em produção a aplicação não aceita essas senhas (ver [Usuários de acesso](#variáveis-de-ambiente-dos-usuários-de-acesso)).
+
 | Usuário | Senha | Papel |
 |---|---|---|
 | `admin` | `admin123` | ROLE_ADMIN |
@@ -273,7 +275,7 @@ Qualquer cliente criado pelo `DataInitializer` com senha `cliente123`.
 ```bash
 curl -X POST http://localhost:8081/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin123"}'
+  -d '{"email":"admin","senha":"admin123"}'
 ```
 
 Usar o token retornado no header de todas as requisições protegidas:
@@ -320,7 +322,7 @@ Base: `/api/v1/`
 ./mvnw test
 ```
 
-**138 testes** distribuídos em 4 camadas:
+**173 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -328,6 +330,7 @@ Base: `/api/v1/`
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização e controle de acesso |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status |
+| Configuração e segurança | JUnit 5 + MockEnvironment | Perfis dev/prod, segredo JWT e credenciais dos usuários por variável de ambiente |
 
 ---
 
@@ -349,6 +352,8 @@ DB_URL="jdbc:mysql://host:3306/agendamento_db" \
 DB_USER="agendamento" \
 DB_PASSWORD="..." \
 JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')" \
+ADMIN_USERNAME="gestor" \
+ADMIN_PASSWORD="..." \
 java -jar target/agendamento-api-1.0.0.jar
 ```
 
@@ -375,6 +380,22 @@ Gere o segredo numa linha só (o `tr` remove a quebra de linha que o base64 inse
 ```bash
 export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 ```
+
+### Variáveis de ambiente dos usuários de acesso
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Sim, fora dos perfis `dev`/`test` | Usuário `ROLE_ADMIN` (painel e escrita na API). Sem elas, a aplicação não sobe. |
+| `USER_USERNAME` / `USER_PASSWORD` | Não | Usuário `ROLE_USER` (só leitura na API). Sem as duas, ele não é criado. |
+
+- As duas variáveis de cada usuário vão juntas: só uma delas impede a aplicação de subir.
+- Senha com **pelo menos 12 caracteres e no máximo 72 bytes** (limite do BCrypt), sem espaço nas pontas e diferente de `admin123`/`user123`. Os dois usuários não podem ter o mesmo nome (sem diferenciar maiúsculas).
+- As senhas ficam em memória só com hash BCrypt e nunca são logadas.
+- Nos perfis `dev` e `test` (sem `prod` junto), quem não tiver as variáveis usa `admin/admin123` e `user/user123`, e a tela de login mostra essas credenciais. Os testes (`./mvnw test`) ignoram essas variáveis da máquina.
+
+Gere uma senha forte com `openssl rand -base64 24`.
+
+> **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (24 h por padrão), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
 
 ---
 

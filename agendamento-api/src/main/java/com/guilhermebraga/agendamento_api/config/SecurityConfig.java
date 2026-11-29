@@ -1,6 +1,7 @@
 package com.guilhermebraga.agendamento_api.config;
 
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
+import com.guilhermebraga.agendamento_api.security.UsuariosIniciais;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,7 +11,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -104,21 +104,14 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Usuários em memória, com as credenciais vindas de variáveis de ambiente
+     * (ADMIN_USERNAME/ADMIN_PASSWORD e, opcionalmente, USER_USERNAME/USER_PASSWORD).
+     * Ver {@link UsuariosIniciais}.
+     */
     @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder encoder) {
-        var admin = User.builder()
-                .username("admin")
-                .password(encoder.encode("admin123"))
-                .roles("ADMIN")
-                .build();
-
-        var user = User.builder()
-                .username("user")
-                .password(encoder.encode("user123"))
-                .roles("USER")
-                .build();
-
-        return new InMemoryUserDetailsManager(admin, user);
+    public UserDetailsService userDetailsService(UsuariosIniciais usuariosIniciais) {
+        return new InMemoryUserDetailsManager(usuariosIniciais.getUsuarios());
     }
 
     @Bean

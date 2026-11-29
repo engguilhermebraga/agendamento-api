@@ -168,6 +168,10 @@
                     <excludedEnvironmentVariables>
                         <excludedEnvironmentVariable>JWT_SECRET</excludedEnvironmentVariable>
                         <excludedEnvironmentVariable>JWT_EXPIRATION_MS</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>ADMIN_USERNAME</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>ADMIN_PASSWORD</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>USER_USERNAME</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>USER_PASSWORD</excludedEnvironmentVariable>
                     </excludedEnvironmentVariables>
                 </configuration>
             </plugin>
