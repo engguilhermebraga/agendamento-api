@@ -74,6 +74,10 @@
         <p>Identifique-se para continuar</p>
     </div>
 
+    <div class="alert alert-danger" th:if="${param.sessaoExpirada}">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>Sua sessão expirou ou o formulário estava desatualizado. Tente de novo.</span>
+    </div>
     <div class="alert alert-danger" th:if="${mensagemErro}">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <span th:text="${mensagemErro}"></span>

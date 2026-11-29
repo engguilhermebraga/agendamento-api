@@ -2,42 +2,65 @@ package com.guilhermebraga.agendamento_api.config;
 
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
 import com.guilhermebraga.agendamento_api.security.UsuariosIniciais;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-
+import java.io.IOException;
 import java.util.List;
 
 
 /**
- * Configuração central de segurança da aplicação.
+ * Configuração central de segurança da aplicação, em duas cadeias de filtros.
  *
- * Autenticação suportada:
- *   1. JWT Bearer token — para a API REST (/api/v1/**)
- *   2. Form login       — para o painel admin (/dashboard/**, /web/**)
+ * <h2>1. API REST ({@code /api/**}) — {@link #apiFilterChain}</h2>
+ * <ul>
+ *   <li>Só JWT Bearer: sem sessão HTTP e sem form login. O cookie de sessão do painel
+ *       <b>não</b> autentica a API.</li>
+ *   <li>CSRF desligado: sem cookie de autenticação, um site de terceiros não consegue
+ *       agir em nome do usuário (o token precisa ir no header {@code Authorization}).</li>
+ *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403.</li>
+ *   <li>GET → ROLE_USER ou ROLE_ADMIN; POST/PUT/PATCH/DELETE → apenas ROLE_ADMIN.</li>
+ * </ul>
  *
- * Regras de autorização da API REST:
- *   GET                      → ROLE_USER ou ROLE_ADMIN
- *   POST/PUT/PATCH/DELETE     → apenas ROLE_ADMIN
- *
- * Caminhos públicos: portal (sessão própria), Swagger UI,
- * recursos estáticos e endpoint de login JWT.
+ * <h2>2. Painel e portal (todo o resto) — {@link #webFilterChain}</h2>
+ * <ul>
+ *   <li>Sessão com form login ({@code /web/login}) para o painel ({@code /dashboard/**}, {@code /web/**}).</li>
+ *   <li>CSRF ligado: os formulários Thymeleaf com {@code th:action} recebem o campo
+ *       {@code _csrf} automaticamente; POST sem o token → 403.</li>
+ *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
+ *       recursos estáticos e páginas de erro.</li>
+ *   <li>Console H2 liberado (e fora do CSRF) só no perfil {@code dev}.</li>
+ * </ul>
  *
  * @author Guilherme Braga
  */
@@ -45,54 +68,80 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    /** Mesmo critério do {@code H2ConsoleConfig}: perfil dev e spring.h2.console.enabled=true. */
+    private static final Profiles PERFIL_H2_CONSOLE = Profiles.of("dev");
+
+    static boolean consoleH2Ativo(Environment environment) {
+        return environment.acceptsProfiles(PERFIL_H2_CONSOLE)
+                && environment.getProperty("spring.h2.console.enabled", Boolean.class, false);
+    }
+
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   JwtAuthenticationFilter jwtFilter) throws Exception {
+    @Order(1)
+    public SecurityFilterChain apiFilterChain(HttpSecurity http,
+                                              JwtAuthenticationFilter jwtFilter) throws Exception {
         http
+            .securityMatcher("/api/**")
+            // Sem sessão nem cookie de autenticação: CSRF não se aplica (ver Javadoc da classe)
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .headers(headers -> headers
-                .frameOptions(frame -> frame.sameOrigin()))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Não lê nem grava o SecurityContext na sessão HTTP: só o JWT da requisição autentica
+            .securityContext(context -> context
+                .securityContextRepository(new RequestAttributeSecurityContextRepository()))
             .authorizeHttpRequests(auth -> auth
-
-                // --- Login e recursos estáticos ---
-                .requestMatchers("/web/login", "/css/**", "/js/**", "/images/**", "/static/**", "/favicon.ico").permitAll()
-
-                // --- Swagger UI e OpenAPI ---
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**").permitAll()
-
-                // --- H2 Console ---
-                .requestMatchers("/h2-console/**").permitAll()
-
-                // --- Portal do cliente (sessão própria) ---
-                .requestMatchers("/portal/**").permitAll()
-
-                // --- Endpoint de autenticação JWT ---
                 .requestMatchers("/api/v1/auth/**").permitAll()
-
-                // --- API REST: leitura → USER ou ADMIN ---
                 .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("USER", "ADMIN")
-
-                // --- API REST: escrita → somente ADMIN ---
                 .requestMatchers("/api/v1/**").hasRole("ADMIN")
-
-                // --- Painel admin protegido ---
-                .requestMatchers("/dashboard/**", "/web/**").hasRole("ADMIN")
-
                 .anyRequest().authenticated()
             )
-            // JWT filter runs before form login filter so Bearer tokens are validated first
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            // 401 direto na resposta (sem redirecionar para o login nem passar pela página /error)
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, authException) -> {
-                    String uri = request.getRequestURI();
-                    if (uri != null && uri.startsWith("/api/")) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
-                    } else {
-                        response.sendRedirect(request.getContextPath() + "/web/login");
-                    }
-                })
-            )
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain webFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        boolean h2Console = consoleH2Ativo(environment);
+
+        http
+            .csrf(csrf -> {
+                if (h2Console) {
+                    // O console H2 não envia o token CSRF nos formulários dele
+                    csrf.ignoringRequestMatchers("/h2-console/**");
+                }
+            })
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.sameOrigin()))
+            .exceptionHandling(ex -> ex.accessDeniedHandler(SecurityConfig::tratarAcessoNegado))
+            .authorizeHttpRequests(auth -> {
+                // Páginas de erro (inclui o despacho interno para /error após um sendError)
+                auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                auth.requestMatchers("/error").permitAll();
+
+                // --- Login e recursos estáticos ---
+                auth.requestMatchers("/web/login", "/css/**", "/js/**", "/images/**", "/static/**", "/favicon.ico").permitAll();
+
+                // --- Swagger UI e OpenAPI ---
+                auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**").permitAll();
+
+                // --- H2 Console (só no perfil dev) ---
+                if (h2Console) {
+                    auth.requestMatchers("/h2-console/**").permitAll();
+                }
+
+                // --- Portal do cliente (sessão própria) ---
+                auth.requestMatchers("/portal/**").permitAll();
+
+                // --- Painel admin protegido ---
+                auth.requestMatchers("/dashboard/**", "/web/**").hasRole("ADMIN");
+
+                auth.anyRequest().authenticated();
+            })
             .formLogin(form -> form
                 .loginPage("/web/login")
                 .defaultSuccessUrl("/dashboard", true)
@@ -102,6 +151,36 @@ public class SecurityConfig {
                 .logoutSuccessUrl("/web/login?logout"));
 
         return http.build();
+    }
+
+    /**
+     * Token CSRF ausente ou vencido (sessão expirada, logout em outra aba, login trocou a sessão):
+     * volta para o login do painel ou para o portal com um aviso, em vez da página 403.
+     * Os demais casos de acesso negado (ex.: falta de papel) continuam com 403.
+     */
+    static void tratarAcessoNegado(HttpServletRequest request, HttpServletResponse response,
+                                   AccessDeniedException ex) throws IOException, ServletException {
+        if (ex instanceof CsrfException) {
+            boolean portal = request.getRequestURI().startsWith(request.getContextPath() + "/portal");
+            response.sendRedirect(request.getContextPath()
+                    + (portal ? "/portal?sessaoExpirada" : "/web/login?expirada"));
+            return;
+        }
+        ACESSO_NEGADO_PADRAO.handle(request, response, ex);
+    }
+
+    private static final AccessDeniedHandler ACESSO_NEGADO_PADRAO = new AccessDeniedHandlerImpl();
+
+    /**
+     * O {@link JwtAuthenticationFilter} é um {@code @Component} e, por ser um {@code Filter},
+     * o Spring Boot o registraria também como filtro global do servlet, rodando fora da
+     * cadeia da API. Ele deve rodar só dentro do {@link #apiFilterChain}.
+     */
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter jwtFilter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(jwtFilter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**

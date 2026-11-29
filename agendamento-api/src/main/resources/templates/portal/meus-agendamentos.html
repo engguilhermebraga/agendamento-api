@@ -47,12 +47,15 @@
                                   th:text="${ag.status}">AGENDADO</span>
                         </td>
                         <td>
-                            <a th:if="${ag.status.name() == 'AGENDADO' or ag.status.name() == 'CONFIRMADO'}"
-                               th:href="@{/portal/meus-agendamentos/{id}/cancelar(id=${ag.id})}"
-                               class="btn btn-danger btn-sm"
-                               onclick="return confirm('Tem certeza que deseja cancelar este agendamento?')">
-                                <i class="bi bi-x-circle me-1"></i>Cancelar
-                            </a>
+                            <!-- POST com token CSRF: um link GET poderia ser disparado por outro site -->
+                            <form th:if="${ag.status.name() == 'AGENDADO' or ag.status.name() == 'CONFIRMADO'}"
+                                  th:action="@{/portal/meus-agendamentos/{id}/cancelar(id=${ag.id})}"
+                                  method="post" class="d-inline"
+                                  onsubmit="return confirm('Tem certeza que deseja cancelar este agendamento?')">
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-x-circle me-1"></i>Cancelar
+                                </button>
+                            </form>
                             <span th:unless="${ag.status.name() == 'AGENDADO' or ag.status.name() == 'CONFIRMADO'}"
                                   class="text-muted">—</span>
                         </td>
