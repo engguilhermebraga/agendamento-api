@@ -106,9 +106,10 @@
         </button>
     </form>
 
-    <div class="hint">
+    <!-- Só aparece em dev/test, quando as credenciais de demonstração estão em uso -->
+    <div class="hint" th:if="${not #lists.isEmpty(credenciaisDemonstracao)}">
         <strong><i class="bi bi-info-circle me-1"></i>Credenciais de demonstração:</strong>
-        admin / admin123 &nbsp;&middot;&nbsp; user / user123
+        <span th:text="${#strings.listJoin(credenciaisDemonstracao, ' · ')}">admin / admin123</span>
     </div>
 
     <a th:href="@{/portal}" class="portal-link">
