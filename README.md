@@ -14,13 +14,14 @@ Aplicação web full-stack para gestão de agendamentos de serviços, composta p
 - [Stack Tecnológica](#stack-tecnológica)
 - [Arquitetura](#arquitetura)
 - [Telas do Sistema](#telas-do-sistema)
-- [Diagramas](#diagramas)
 - [Como Executar](#como-executar)
 - [URLs Disponíveis](#urls-disponíveis)
 - [Credenciais de Desenvolvimento](#credenciais-de-desenvolvimento)
+- [Segurança](#segurança)
 - [API REST](#api-rest)
 - [Testes](#testes)
 - [Qualidade de Código](#qualidade-de-código)
+- [Configuração para Produção (MySQL)](#configuração-para-produção-mysql)
 - [Licença](#licença)
 
 ---
@@ -44,11 +45,12 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
-- Cancelamento de agendamentos futuros
+- Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
 
 ### API REST (`/api/v1/`)
 - Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`
 - CRUD completo de todas as entidades
+- Respostas de erro padronizadas em JSON, sem detalhes internos (ver [Erros da API](#erros-da-api))
 - Controle de acesso por papel (`ROLE_USER`, `ROLE_ADMIN`)
 - Documentação automática via Swagger UI
 
@@ -128,78 +130,13 @@ com.guilhermebraga.agendamento_api/
 
 ## Telas do Sistema
 
-### Painel Administrativo
-
-#### Dashboard
+#### Painel administrativo — Dashboard
 ![Dashboard](screenshots/admin/dashboard.png)
 
-#### Listagem de Agendamentos
-![Agendamentos](screenshots/admin/agendamentos-listar.png)
-
-#### Novo Agendamento
-![Novo Agendamento](screenshots/admin/agendamentos-novo.png)
-
-#### Alterar Status do Agendamento
-![Alterar Status](screenshots/admin/agendamentos-status.png)
-
-#### Listagem de Clientes
-![Clientes](screenshots/admin/clientes-listar.png)
-
-#### Listagem de Profissionais
-![Profissionais](screenshots/admin/profissionais-listar.png)
-
-#### Listagem de Serviços
-![Serviços](screenshots/admin/servicos-listar.png)
-
-#### Documentação — Swagger UI
-![Swagger UI](screenshots/admin/swagger-ui.png)
-
----
-
-### Portal do Cliente
-
-#### Tela de Identificação / Login
-![Portal Login](screenshots/portal/portal-login.png)
-
-#### Cadastro de Cliente
-![Portal Cadastro](screenshots/portal/portal-cadastro.png)
-
-#### Home do Portal
-![Portal Home](screenshots/portal/portal-home.png)
-
-#### Fluxo de Agendamento — Escolha do Serviço
+#### Portal do cliente — Escolha do serviço
 ![Portal Agendamento Serviço](screenshots/portal/portal-agendamento-servico.png)
 
-#### Fluxo de Agendamento — Escolha do Profissional
-![Portal Agendamento Profissional](screenshots/portal/portal-agendamento-profissional.png)
-
-#### Fluxo de Agendamento — Escolha da Data/Hora
-![Portal Agendamento Data](screenshots/portal/portal-agendamento-data.png)
-
-#### Confirmação do Agendamento
-![Portal Confirmação](screenshots/portal/portal-agendamento-confirmacao.png)
-
-#### Meus Agendamentos
-![Portal Meus Agendamentos](screenshots/portal/portal-meus-agendamentos.png)
-
----
-
-## Diagramas
-
-#### Diagrama de Classes
-![Diagrama de Classes](screenshots/diagramas/diagrama-classes.png)
-
-#### Diagrama Entidade-Relacionamento (ER)
-![Diagrama ER](screenshots/diagramas/diagrama-er.png)
-
-#### Diagrama de Casos de Uso
-![Casos de Uso](screenshots/diagramas/diagrama-casos-de-uso.png)
-
-#### Diagrama de Sequência — Fluxo de Agendamento
-![Diagrama de Sequência](screenshots/diagramas/diagrama-sequencia-agendamento.png)
-
-#### Arquitetura do Sistema
-![Arquitetura](screenshots/diagramas/diagrama-arquitetura.png)
+> As demais telas (listagens do painel, Swagger UI, login, cadastro e meus agendamentos no portal) podem ser vistas rodando o projeto localmente: veja [Como Executar](#como-executar).
 
 ---
 
@@ -224,7 +161,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 195, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 210, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -251,7 +188,7 @@ A configuração comum fica em `application.properties`, e cada perfil tem o seu
 | Portal do cliente | http://localhost:8081/portal |
 | Swagger UI | http://localhost:8081/swagger-ui.html |
 | OpenAPI JSON | http://localhost:8081/api-docs |
-| Console H2 | http://localhost:8081/h2-console |
+| Console H2 (só no perfil `dev`) | http://localhost:8081/h2-console |
 
 ---
 
@@ -268,7 +205,7 @@ Valem **somente nos perfis `dev` e `test`**, quando `ADMIN_*`/`USER_*` não est�
 
 ### Portal do Cliente
 
-Qualquer cliente criado pelo `DataInitializer` com senha `cliente123`.
+Qualquer cliente criado pelo `DataInitializer` (perfil `dev`) com senha `cliente123`, por exemplo `maria.fernanda@email.com`.
 
 ### API REST — Obter Token JWT
 
@@ -284,14 +221,16 @@ Usar o token retornado no header de todas as requisições protegidas:
 Authorization: Bearer <token>
 ```
 
-### Como a segurança está organizada
+---
+
+## Segurança
 
 São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 
 | Cadeia | Caminhos | Autenticação | CSRF |
 |---|---|---|---|
-| API | `/api/**` | Só JWT no header `Authorization`. Sem sessão: o cookie do painel **não** autentica a API. | Desligado (sem cookie de autenticação, não há o que forjar) |
-| Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente; POST sem ele → `403` |
+| API | `/api/**` | Só JWT no header `Authorization`. Sem sessão: o cookie do painel **não** autentica a API. Sem token ou com token inválido → `401`. | Desligado (sem cookie de autenticação, não há o que forjar) |
+| Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente. Um POST sem o token (ou com a sessão expirada) volta para o login com o aviso "Sua sessão expirou" |
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
 
@@ -310,20 +249,54 @@ Base: `/api/v1/`
 | `PUT /clientes/{id}` | Atualizar | ADMIN |
 | `DELETE /clientes/{id}` | Remover | ADMIN |
 | `GET /profissionais` | Listar todos | USER |
+| `GET /profissionais/{id}` | Buscar por ID | USER |
 | `POST /profissionais` | Cadastrar | ADMIN |
 | `PUT /profissionais/{id}` | Atualizar | ADMIN |
 | `DELETE /profissionais/{id}` | Remover | ADMIN |
 | `GET /servicos` | Listar todos | USER |
+| `GET /servicos/{id}` | Buscar por ID | USER |
 | `POST /servicos` | Cadastrar | ADMIN |
 | `PUT /servicos/{id}` | Atualizar | ADMIN |
 | `DELETE /servicos/{id}` | Remover | ADMIN |
-| `GET /agendamentos` | Listar (filtros: status, data) | USER |
-| `POST /agendamentos` | Criar | USER |
+| `GET /agendamentos` | Listar todos | USER |
+| `GET /agendamentos/{id}` | Buscar por ID | USER |
+| `POST /agendamentos` | Criar | ADMIN |
 | `PUT /agendamentos/{id}` | Atualizar | ADMIN |
-| `PATCH /agendamentos/{id}/status` | Transição de status | ADMIN |
+| `PATCH /agendamentos/{id}/status?status=CONFIRMADO` | Transição de status | ADMIN |
 | `DELETE /agendamentos/{id}` | Remover | ADMIN |
 
-> Documentação interativa completa disponível em `/swagger-ui.html`.
+Regra geral: todo `GET` exige `ROLE_USER` ou `ROLE_ADMIN`; `POST`, `PUT`, `PATCH` e `DELETE` exigem `ROLE_ADMIN`.
+
+> Documentação interativa completa disponível em `/swagger-ui.html` (botão **Authorize** para colar o token).
+
+### Erros da API
+
+Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais`, `/servicos`, `/agendamentos`) seguem um formato único:
+
+```json
+{
+  "timestamp": "2026-11-29T10:15:30.123",
+  "status": 400,
+  "erro": "Bad Request",
+  "mensagem": "Erro de validação",
+  "detalhes": { "nome": "O nome deve ter entre 3 e 100 caracteres.; O nome é obrigatório." }
+}
+```
+
+| Status | Quando |
+|---|---|
+| `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
+| `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe) |
+| `404` | Recurso não encontrado |
+| `409` | Regra de negócio (conflito de horário, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
+| `415` | `Content-Type` diferente de `application/json` |
+| `500` | Erro inesperado. A resposta traz só uma mensagem genérica e um código `referencia`; a exceção completa fica no log com o mesmo código |
+
+Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, stack trace).
+
+Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, respondidos pelo Spring:
+- `401` por falta de token ou token inválido: sem corpo;
+- `403` por token sem o papel exigido, `404` de rota inexistente e `405` de método não mapeado: formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
 
 ---
 
@@ -333,13 +306,13 @@ Base: `/api/v1/`
 ./mvnw test
 ```
 
-**195 testes** distribuídos em 5 camadas:
+**210 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
 | Unitária | JUnit 5 + Mockito | Serviços em isolamento total |
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
-| Controlador | MockMvc + @WithMockUser | Status HTTP, serialização e controle de acesso |
+| Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status |
 | Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
