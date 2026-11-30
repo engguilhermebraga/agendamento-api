@@ -306,14 +306,14 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**210 testes** distribuídos em 5 camadas:
+**216 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
 | Unitária | JUnit 5 + Mockito | Serviços em isolamento total |
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
-| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status |
+| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status e as 4 etapas de agendamento do portal |
 | Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
 ---
