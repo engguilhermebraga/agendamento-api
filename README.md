@@ -47,7 +47,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 ### Portal do Cliente (`/portal`)
 - Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
 - Ativação da conta pelo link enviado pela clínica, para quem foi cadastrado pelo painel ou pela API (`/portal/ativar`)
-- Limite de tentativas no login, no cadastro e na ativação contra robôs (configurável por variável de ambiente)
+- Limite de tentativas no login, no cadastro e na ativação contra robôs (configurável por variável de ambiente); o login do painel e o da API também têm limite
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
@@ -180,7 +180,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 315, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -253,7 +253,7 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
 
-As páginas públicas do portal têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal)).
+As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
 
 ---
 
@@ -328,7 +328,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**315 testes** distribuídos em 5 camadas:
+**324 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -417,6 +417,19 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 - Nos perfis `dev` e `test` (sem `prod` junto), quem não tiver as variáveis usa `admin/admin123` e `user/user123`, e a tela de login mostra essas credenciais. Os testes (`./mvnw test`) ignoram essas variáveis da máquina.
 
 Gere uma senha forte com `openssl rand -base64 24`.
+
+### Limite de tentativas no login da equipe
+
+O login do painel (`/web/login`) e o da API (`POST /api/v1/auth/login`) usam os mesmos usuários e **dividem os contadores**: quem foi bloqueado num não ganha tentativas novas no outro. Os contadores são separados dos do portal, para erros de clientes não travarem a equipe.
+
+| Variável | Padrão | O que conta |
+|---|---|---|
+| `AGENDAMENTO_LIMITE_PAINEL_LOGIN_IP` | `10/15m` | Senhas erradas por IP. Login certo não conta. |
+| `AGENDAMENTO_LIMITE_PAINEL_LOGIN_USUARIO` | `20/1h` | Senhas erradas por usuário (vindas de qualquer IP, sem diferenciar maiúsculas). Login certo zera o contador. Com o usuário bloqueado, um IP sem erros ainda pode tentar uma vez. |
+
+- **Painel bloqueado:** a tela de login volta com "Muitas tentativas. Tente de novo em X minutos.", status `429` e `Retry-After`.
+- **API bloqueada:** `429` no formato de erro da API, com `Retry-After`. Senha errada continua dando `401`.
+- As mesmas regras do portal valem aqui: a tentativa conta antes de conferir a senha, IPv6 pela rede `/64`, log com o IP e nunca o usuário, contadores em memória e a configuração de proxy (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal)). A lógica fica em `LimiteDeLogin`, reaproveitada pelos dois logins.
 
 > **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (24 h por padrão), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
 

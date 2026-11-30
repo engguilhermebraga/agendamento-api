@@ -5,6 +5,7 @@ import com.guilhermebraga.agendamento_api.controller.AuthController;
 import com.guilhermebraga.agendamento_api.controller.ClienteController;
 import com.guilhermebraga.agendamento_api.controller.ProfissionalController;
 import com.guilhermebraga.agendamento_api.controller.ServicoController;
+import com.guilhermebraga.agendamento_api.security.LimiteDeLogin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -143,6 +144,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(buildBody(HttpStatus.UNAUTHORIZED, MENSAGEM_LOGIN_RECUSADO, null));
+    }
+
+    /**
+     * Login bloqueado por excesso de tentativas — retorna 429 com o cabeçalho Retry-After (segundos).
+     */
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<Map<String, Object>> handleMuitasTentativas(MuitasTentativasException ex) {
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, LimiteDeLogin.retryAfter(ex.getEspera()))
+                .body(buildBody(HttpStatus.TOO_MANY_REQUESTS, LimiteDeLogin.mensagem(ex.getEspera()), null));
     }
 
     /**

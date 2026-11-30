@@ -80,9 +80,9 @@ class LimitesDoPortalTest {
     @Test
     @DisplayName("variações do mesmo e-mail que o MySQL trata como iguais contam juntas")
     void variacoesDoEmail() {
-        assertThat(LimitesDoPortal.chaveDoEmail(" Víctor@X.com\u00a0")).isEqualTo("victor@x.com");
-        assertThat(LimitesDoPortal.chaveDoEmail("vi\u200Bctor@x.com")).isEqualTo("victor@x.com");
-        assertThat(LimitesDoPortal.chaveDoEmail("ｖｉｃｔｏｒ@x.com")).isEqualTo("victor@x.com");
+        assertThat(LimiteDeLogin.chaveDaConta(" Víctor@X.com\u00a0")).isEqualTo("victor@x.com");
+        assertThat(LimiteDeLogin.chaveDaConta("vi\u200Bctor@x.com")).isEqualTo("victor@x.com");
+        assertThat(LimiteDeLogin.chaveDaConta("ｖｉｃｔｏｒ@x.com")).isEqualTo("victor@x.com");
 
         String[] variacoes = {"victor@x.com", "víctor@x.com", "vìctor@x.com", "VICTOR@x.com", "victor@x.com\u00a0"};
         for (int i = 0; i < 5; i++) {
@@ -94,12 +94,12 @@ class LimitesDoPortalTest {
     @Test
     @DisplayName("IPv6 conta pela rede /64; IPv4 e IPv4 escrito como IPv6 contam pelo endereço")
     void chaveDoIp() {
-        assertThat(LimitesDoPortal.chaveDoIp("2001:db8:0:1:aaaa::1")).isEqualTo("2001:db8:0:1::/64");
-        assertThat(LimitesDoPortal.chaveDoIp("2001:db8:0:1:bbbb::2")).isEqualTo("2001:db8:0:1::/64");
-        assertThat(LimitesDoPortal.chaveDoIp("2001:db8:0:2::1")).isEqualTo("2001:db8:0:2::/64");
-        assertThat(LimitesDoPortal.chaveDoIp("0:0:0:0:0:0:0:1")).isEqualTo("0:0:0:0::/64");
-        assertThat(LimitesDoPortal.chaveDoIp("::ffff:10.0.0.1")).isEqualTo("10.0.0.1");
-        assertThat(LimitesDoPortal.chaveDoIp("10.0.0.1")).isEqualTo("10.0.0.1");
+        assertThat(LimiteDeLogin.chaveDoIp("2001:db8:0:1:aaaa::1")).isEqualTo("2001:db8:0:1::/64");
+        assertThat(LimiteDeLogin.chaveDoIp("2001:db8:0:1:bbbb::2")).isEqualTo("2001:db8:0:1::/64");
+        assertThat(LimiteDeLogin.chaveDoIp("2001:db8:0:2::1")).isEqualTo("2001:db8:0:2::/64");
+        assertThat(LimiteDeLogin.chaveDoIp("0:0:0:0:0:0:0:1")).isEqualTo("0:0:0:0::/64");
+        assertThat(LimiteDeLogin.chaveDoIp("::ffff:10.0.0.1")).isEqualTo("10.0.0.1");
+        assertThat(LimiteDeLogin.chaveDoIp("10.0.0.1")).isEqualTo("10.0.0.1");
 
         for (int i = 0; i < 3; i++) {
             limites.tentarLogin("2001:db8:0:9::" + (i + 1), "erro" + i + "@x.com");
@@ -130,11 +130,11 @@ class LimitesDoPortalTest {
     @Test
     @DisplayName("mensagem arredonda os minutos para cima, com singular e plural")
     void mensagem() {
-        assertThat(LimitesDoPortal.mensagem(Duration.ofSeconds(1)))
+        assertThat(LimiteDeLogin.mensagem(Duration.ofSeconds(1)))
                 .isEqualTo("Muitas tentativas. Tente de novo em 1 minuto.");
-        assertThat(LimitesDoPortal.mensagem(Duration.ofSeconds(61)))
+        assertThat(LimiteDeLogin.mensagem(Duration.ofSeconds(61)))
                 .isEqualTo("Muitas tentativas. Tente de novo em 2 minutos.");
-        assertThat(LimitesDoPortal.mensagem(Duration.ofMinutes(15)))
+        assertThat(LimiteDeLogin.mensagem(Duration.ofMinutes(15)))
                 .isEqualTo("Muitas tentativas. Tente de novo em 15 minutos.");
     }
 

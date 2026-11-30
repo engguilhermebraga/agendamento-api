@@ -2,7 +2,10 @@ package com.guilhermebraga.agendamento_api.controller;
 
 import com.guilhermebraga.agendamento_api.dto.request.LoginRequest;
 import com.guilhermebraga.agendamento_api.dto.response.LoginResponse;
+import com.guilhermebraga.agendamento_api.exception.MuitasTentativasException;
 import com.guilhermebraga.agendamento_api.security.JwtTokenProvider;
+import com.guilhermebraga.agendamento_api.security.LimitesDoPainel;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,12 +27,22 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+    private final LimitesDoPainel limites;
 
+    /**
+     * Login da API. Divide o limite de senhas erradas com o login do painel (mesmos usuários):
+     * a tentativa conta antes de conferir a senha; bloqueado → 429 com {@code Retry-After}.
+     */
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String ip = http.getRemoteAddr();
+        limites.tentarLogin(ip, request.getEmail()).ifPresent(espera -> {
+            throw new MuitasTentativasException(espera);
+        });
         Authentication authentication = authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(request.getEmail(), request.getSenha())
         );
+        limites.loginAceito(ip, request.getEmail());
 
         String token = jwtTokenProvider.generateToken(authentication.getName());
 
