@@ -47,6 +47,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 ### Portal do Cliente (`/portal`)
 - Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
 - Ativação da conta pelo link enviado pela clínica, para quem foi cadastrado pelo painel ou pela API (`/portal/ativar`)
+- Limite de tentativas no login, no cadastro e na ativação contra robôs (configurável por variável de ambiente)
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
@@ -179,7 +180,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 281, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 315, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -251,6 +252,8 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 | Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente. Um POST sem o token (ou com a sessão expirada) volta para o login com o aviso "Sua sessão expirou" |
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
+
+As páginas públicas do portal têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal)).
 
 ---
 
@@ -325,14 +328,14 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**281 testes** distribuídos em 5 camadas:
+**315 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
 | Unitária | JUnit 5 + Mockito | Serviços em isolamento total |
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
-| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status, as 4 etapas de agendamento do portal e a ativação de conta pelo link |
+| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status, as 4 etapas de agendamento do portal, a ativação de conta pelo link e o limite de tentativas |
 | Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
 ---
@@ -436,6 +439,27 @@ O mesmo botão vira **Gerar link para redefinir a senha** quando o cliente já t
 |---|---|---|
 | `AGENDAMENTO_PORTAL_ATIVACAO_VALIDADE` | `48h` | Validade do link (`30m`, `48h`, `2d`) |
 | `AGENDAMENTO_PORTAL_URL_BASE` | endereço da requisição | Endereço público usado no link, ex.: `https://agenda.suaclinica.com.br`. Defina quando houver proxy ou domínio na frente da aplicação (precisa começar com `http://` ou `https://`). |
+
+### Limite de tentativas do portal
+
+Login, cadastro e ativação são páginas públicas: sem freio, um robô testaria milhares de senhas ou criaria contas em massa. Cada regra conta tentativas numa janela de tempo. Passou do limite, a mesma página mostra "Muitas tentativas. Tente de novo em X minutos." com status `429` e o cabeçalho `Retry-After`, até a janela acabar. Durante o bloqueio, nem a senha certa entra (com a exceção do IP limpo, abaixo).
+
+| Variável | Padrão | O que conta |
+|---|---|---|
+| `AGENDAMENTO_LIMITE_LOGIN_IP` | `10/15m` | Senhas erradas no login, por IP. Login certo não conta. |
+| `AGENDAMENTO_LIMITE_LOGIN_EMAIL` | `20/1h` | Senhas erradas no login, por e-mail (vindas de qualquer IP). Login certo zera o contador. Com o e-mail bloqueado, um IP sem erros nos últimos minutos ainda pode tentar uma vez. |
+| `AGENDAMENTO_LIMITE_CADASTRO_IP` | `5/1h` | Cadastros enviados por IP: os feitos e os recusados por e-mail ou CPF já existente. Erro de digitação (senha curta, CPF incompleto) não conta. |
+| `AGENDAMENTO_LIMITE_ATIVACAO_IP` | `20/15m` | Links de ativação inválidos, por IP. Link válido não conta. |
+
+O formato é `tentativas/janela`, com as unidades `s`, `m`, `h` ou `d` (janela de 1 s a 30 d). Um valor inválido impede a aplicação de subir, com a mensagem dizendo qual variável corrigir.
+
+- **Por IP e por e-mail:** o limite por IP para o robô que testa muitas contas de um endereço só. O limite por e-mail para o ataque espalhado em muitos IPs contra uma conta.
+- **Exceção do IP limpo:** um bloqueio rígido por e-mail deixaria qualquer um trancar a conta de um cliente errando a senha dele a partir de 2 IPs. Por isso, com o e-mail bloqueado, um IP sem nenhum erro na janela do limite por IP ainda pode tentar uma vez. O dono da conta entra de casa ou do celular (e o acerto destrava o e-mail); cada IP do atacante fica com um só chute contra aquele e-mail, em vez de 10.
+- **O log** registra o IP bloqueado (uma vez por janela), nunca o e-mail.
+- **IPv6 conta pela rede `/64`**: uma conexão costuma receber a faixa inteira, e cada endereço dela teria o próprio limite. **O e-mail conta sem acentos, espaços e maiúsculas**, como o MySQL compara: "víctor@x.com" e "victor@x.com" dividem o mesmo contador.
+- **Memória com teto** de 10 mil chaves por regra. Cheia, saem primeiro as janelas vencidas e depois as chaves com menos tentativas, então uma enxurrada de chaves novas não apaga o contador de quem está perto do limite.
+- **Atrás de proxy reverso** (nginx, balanceador), todas as requisições chegam com o IP do proxy e o limite por IP valeria para todo mundo junto. Nesse caso defina `SERVER_FORWARD_HEADERS_STRATEGY=native` para usar o IP do cabeçalho `X-Forwarded-For`, e garanta que o proxy sobrescreve esse cabeçalho. Por padrão o Tomcat confia nesse cabeçalho vindo de qualquer endereço de rede privada (10.x, 172.16–31.x, 192.168.x); se outras máquinas dessas redes alcançam a aplicação sem passar pelo proxy, restrinja ao IP do proxy com `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular, ex.: `10\.0\.0\.5`). Sem proxy, deixe `none` (o padrão): senão qualquer um forja o cabeçalho e escapa do limite.
+- **Limites conhecidos:** os contadores ficam na memória da aplicação. Reiniciar zera tudo, e com várias instâncias cada uma conta separado (aí o caminho é guardar os contadores no Redis). Clientes atrás do mesmo IP (rede de operadora com CGNAT, Wi-Fi da clínica) dividem o limite por IP; se isso atrapalhar, aumente os valores.
 
 ---
 

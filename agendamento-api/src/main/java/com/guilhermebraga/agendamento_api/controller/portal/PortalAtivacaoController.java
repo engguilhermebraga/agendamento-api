@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
 import com.guilhermebraga.agendamento_api.service.AtivacaoPortalService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,10 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.util.Optional;
 
 /**
  * Ativação da conta do portal pelo link que a clínica envia: o cliente define a senha e já entra.
+ * Links inválidos contam no limite por IP (o código tem 256 bits; o limite só tira o sentido de tentar).
  */
 @Controller
 @RequestMapping("/portal/ativar")
@@ -29,6 +32,7 @@ public class PortalAtivacaoController {
     private static final String VIEW = "portal/ativar";
 
     private final AtivacaoPortalService ativacaoPortalService;
+    private final LimitesDoPortal limites;
 
     /** O endereço desta página carrega o código: não pode ir para outros sites no cabeçalho Referer. */
     @ModelAttribute
@@ -37,12 +41,21 @@ public class PortalAtivacaoController {
     }
 
     @GetMapping
-    public String formulario(@RequestParam(required = false) String token, Model model) {
+    public String formulario(@RequestParam(required = false) String token,
+                             HttpServletRequest request,
+                             HttpServletResponse response,
+                             Model model) {
+        String ip = request.getRemoteAddr();
+        Optional<Duration> espera = limites.tentarAtivacao(ip);
+        if (espera.isPresent()) {
+            return PortalHomeController.muitasTentativas(espera.get(), VIEW, response, model);
+        }
         Optional<Cliente> cliente = ativacaoPortalService.clienteDoLink(token);
         if (cliente.isEmpty()) {
             model.addAttribute("mensagemErro", AtivacaoPortalService.LINK_INVALIDO);
             return VIEW;
         }
+        limites.ativacaoValida(ip);
         prepararFormulario(model, token, cliente.get());
         return VIEW;
     }
@@ -52,14 +65,21 @@ public class PortalAtivacaoController {
                          @RequestParam(defaultValue = "") String senha,
                          @RequestParam(defaultValue = "") String confirmarSenha,
                          HttpServletRequest request,
+                         HttpServletResponse response,
                          HttpSession session,
                          RedirectAttributes redirect,
                          Model model) {
+        String ip = request.getRemoteAddr();
+        Optional<Duration> espera = limites.tentarAtivacao(ip);
+        if (espera.isPresent()) {
+            return PortalHomeController.muitasTentativas(espera.get(), VIEW, response, model);
+        }
         Optional<Cliente> dono = ativacaoPortalService.clienteDoLink(token);
         if (dono.isEmpty()) {
             model.addAttribute("mensagemErro", AtivacaoPortalService.LINK_INVALIDO);
             return VIEW;
         }
+        limites.ativacaoValida(ip);
         Cliente cliente;
         try {
             cliente = ativacaoPortalService.ativar(token, senha, confirmarSenha);
