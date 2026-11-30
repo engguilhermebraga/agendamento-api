@@ -22,6 +22,8 @@ public class ProfissionalMapper {
                 .especialidade(request.getEspecialidade())
                 .email(request.getEmail())
                 .telefone(request.getTelefone())
+                .horarioInicio(request.getHorarioInicio())
+                .horarioFim(request.getHorarioFim())
                 .build();
     }
 
@@ -35,6 +37,8 @@ public class ProfissionalMapper {
                 .especialidade(profissional.getEspecialidade())
                 .email(profissional.getEmail())
                 .telefone(profissional.getTelefone())
+                .horarioInicio(profissional.getHorarioInicio())
+                .horarioFim(profissional.getHorarioFim())
                 .criadoEm(profissional.getCriadoEm())
                 .atualizadoEm(profissional.getAtualizadoEm())
                 .build();
@@ -48,5 +52,7 @@ public class ProfissionalMapper {
         profissional.setEspecialidade(request.getEspecialidade());
         profissional.setEmail(request.getEmail());
         profissional.setTelefone(request.getTelefone());
+        profissional.setHorarioInicio(request.getHorarioInicio());
+        profissional.setHorarioFim(request.getHorarioFim());
     }
 }

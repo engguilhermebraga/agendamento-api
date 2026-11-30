@@ -34,6 +34,7 @@
                     <th>Especialidade</th>
                     <th>E-mail</th>
                     <th>Telefone</th>
+                    <th>Expediente</th>
                     <th class="text-center" style="width:120px;">Ações</th>
                 </tr>
                 </thead>
@@ -48,6 +49,11 @@
                     </td>
                     <td class="small" th:text="${p.email}"></td>
                     <td class="small" th:text="${p.telefone}"></td>
+                    <td class="small">
+                        <span th:if="${p.horarioInicio != null}"
+                              th:text="${#temporals.format(p.horarioInicio, 'HH:mm')} + ' às ' + ${#temporals.format(p.horarioFim, 'HH:mm')}"></span>
+                        <span th:unless="${p.horarioInicio != null}" class="text-muted">Horário geral</span>
+                    </td>
                     <td class="text-center">
                         <div class="d-flex gap-1 justify-content-center">
                             <a th:href="@{/web/profissionais/{id}/editar(id=${p.id})}"

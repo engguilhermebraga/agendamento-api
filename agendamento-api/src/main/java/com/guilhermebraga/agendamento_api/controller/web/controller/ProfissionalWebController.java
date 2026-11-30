@@ -48,6 +48,8 @@ public class ProfissionalWebController {
                 .especialidade(profissional.getEspecialidade())
                 .email(profissional.getEmail())
                 .telefone(profissional.getTelefone())
+                .horarioInicio(profissional.getHorarioInicio())
+                .horarioFim(profissional.getHorarioFim())
                 .build();
         model.addAttribute("titulo", "Editar Profissional");
         model.addAttribute("profissional", request);

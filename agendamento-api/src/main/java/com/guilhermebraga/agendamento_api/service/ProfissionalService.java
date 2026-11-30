@@ -34,6 +34,7 @@ public class ProfissionalService {
     @Transactional
     public ProfissionalResponse criar(ProfissionalRequest request) {
         log.info("Criando profissional: {}", request.getEmail());
+        validarExpediente(request);
 
         // Verifica duplicidade de e-mail
         if (profissionalRepository.findByEmail(request.getEmail()).isPresent()) {
@@ -73,6 +74,7 @@ public class ProfissionalService {
     @Transactional
     public ProfissionalResponse atualizar(Long id, ProfissionalRequest request) {
         log.info("Atualizando profissional: id={}", id);
+        validarExpediente(request);
 
         Profissional profissional = buscarOuLancarExcecao(id);
 
@@ -106,5 +108,18 @@ public class ProfissionalService {
     private Profissional buscarOuLancarExcecao(Long id) {
         return profissionalRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Profissional", id));
+    }
+
+    /** Expediente próprio: os dois horários juntos (ou nenhum, para usar o geral) e início antes do fim. */
+    private void validarExpediente(ProfissionalRequest request) {
+        boolean temInicio = request.getHorarioInicio() != null;
+        boolean temFim = request.getHorarioFim() != null;
+        if (temInicio != temFim) {
+            throw new BusinessException("Informe o início e o fim do expediente do profissional, "
+                    + "ou deixe os dois vazios para usar o horário geral da clínica.");
+        }
+        if (temInicio && !request.getHorarioInicio().isBefore(request.getHorarioFim())) {
+            throw new BusinessException("O início do expediente do profissional precisa ser anterior ao fim.");
+        }
     }
 }

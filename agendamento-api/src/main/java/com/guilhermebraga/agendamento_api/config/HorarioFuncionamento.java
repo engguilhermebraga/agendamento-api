@@ -104,16 +104,26 @@ public class HorarioFuncionamento {
         return Optional.empty();
     }
 
-    /** O atendimento inteiro cabe no expediente do mesmo dia. */
+    /** O atendimento inteiro cabe no expediente geral do mesmo dia. */
     public boolean cabeNoExpediente(LocalDateTime inicioAtendimento, LocalDateTime fimAtendimento) {
+        return cabeNoExpediente(inicioAtendimento, fimAtendimento, inicio, fim);
+    }
+
+    /** O atendimento inteiro cabe no expediente informado (ex.: o do profissional), no mesmo dia. */
+    public static boolean cabeNoExpediente(LocalDateTime inicioAtendimento, LocalDateTime fimAtendimento,
+                                           LocalTime inicioExpediente, LocalTime fimExpediente) {
         return inicioAtendimento.toLocalDate().equals(fimAtendimento.toLocalDate())
-                && !inicioAtendimento.toLocalTime().isBefore(inicio)
-                && !fimAtendimento.toLocalTime().isAfter(fim);
+                && !inicioAtendimento.toLocalTime().isBefore(inicioExpediente)
+                && !fimAtendimento.toLocalTime().isAfter(fimExpediente);
     }
 
     /** "08:00 às 18:00", para mensagens. */
     public String descricaoExpediente() {
-        return inicio.format(HORA) + " às " + fim.format(HORA);
+        return descricao(inicio, fim);
+    }
+
+    public static String descricao(LocalTime inicioExpediente, LocalTime fimExpediente) {
+        return inicioExpediente.format(HORA) + " às " + fimExpediente.format(HORA);
     }
 
     /** Primeiro dia aberto a partir da data informada (inclusive). */
