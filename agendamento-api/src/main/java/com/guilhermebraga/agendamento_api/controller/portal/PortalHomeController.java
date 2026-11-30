@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
@@ -9,10 +10,12 @@ import com.guilhermebraga.agendamento_api.service.SenhaDoPortal;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
 import com.guilhermebraga.agendamento_api.dto.request.ClienteRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -39,6 +44,7 @@ public class PortalHomeController {
     private final ProfissionalService profissionalService;
     private final AgendamentoService agendamentoService;
     private final Validator validator;
+    private final LimitesDoPortal limites;
 
     /** Nome do atributo de sessão do fluxo de agendamento (@SessionAttributes do PortalAgendamentoController). */
     static final String AGENDAMENTO_EM_ANDAMENTO = "novoAgendamento";
@@ -85,19 +91,38 @@ public class PortalHomeController {
     }
 
     /**
-     * Login por e-mail + senha (BCrypt).
+     * Mesma página com o aviso de muitas tentativas, status 429 (Too Many Requests) e o cabeçalho
+     * Retry-After em segundos.
+     */
+    static String muitasTentativas(Duration espera, String view, HttpServletResponse response, Model model) {
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setHeader("Retry-After", String.valueOf(Math.max(1, espera.toSeconds())));
+        model.addAttribute("mensagemErro", LimitesDoPortal.mensagem(espera));
+        return view;
+    }
+
+    /**
+     * Login por e-mail + senha (BCrypt), com limite de senhas erradas por IP e por e-mail.
      */
     @PostMapping("/login")
     public String login(@RequestParam String email,
                         @RequestParam String senha,
                         HttpServletRequest request,
+                        HttpServletResponse response,
                         HttpSession session,
-                        RedirectAttributes redirect) {
+                        RedirectAttributes redirect,
+                        Model model) {
+        String ip = request.getRemoteAddr();
+        Optional<Duration> espera = limites.tentarLogin(ip, email);
+        if (espera.isPresent()) {
+            return muitasTentativas(espera.get(), "portal/identificacao", response, model);
+        }
         Cliente cliente = clienteService.autenticarPorEmailESenha(email, senha);
         if (cliente == null) {
             redirect.addFlashAttribute("mensagemErro", "E-mail ou senha inválidos.");
             return "redirect:/portal";
         }
+        limites.loginAceito(ip, email);
         // Novo id de sessão ao autenticar: evita fixação de sessão
         request.changeSessionId();
         session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO); // nada do cliente anterior neste navegador
@@ -115,7 +140,8 @@ public class PortalHomeController {
     }
 
     /**
-     * Processa o cadastro do cliente e faz login automático.
+     * Processa o cadastro do cliente e faz login automático. Contam no limite por IP os cadastros
+     * feitos e os recusados por e-mail ou CPF já existente; erro de digitação não conta.
      */
     @PostMapping("/cadastro")
     public String cadastrar(@RequestParam String nome,
@@ -125,12 +151,19 @@ public class PortalHomeController {
                             @RequestParam String senha,
                             @RequestParam String confirmarSenha,
                             HttpServletRequest request,
+                            HttpServletResponse response,
                             HttpSession session,
                             RedirectAttributes redirect,
                             Model model) {
+        String ip = request.getRemoteAddr();
+        Optional<Duration> espera = limites.tentarCadastro(ip);
+        if (espera.isPresent()) {
+            return muitasTentativas(espera.get(), "portal/cadastro", response, model);
+        }
         try {
             SenhaDoPortal.validar(senha, confirmarSenha);
         } catch (BusinessException e) {
+            limites.cadastroComErroDeDigitacao(ip);
             model.addAttribute("mensagemErro", e.getMessage());
             return "portal/cadastro";
         }
@@ -140,6 +173,7 @@ public class PortalHomeController {
                 .nome(nome.trim()).email(email.trim()).telefone(telefone.trim()).cpf(cpf.trim()).build();
         Set<ConstraintViolation<ClienteRequest>> erros = validator.validate(dados);
         if (!erros.isEmpty()) {
+            limites.cadastroComErroDeDigitacao(ip);
             model.addAttribute("mensagemErro", erros.stream().map(ConstraintViolation::getMessage)
                     .sorted().collect(Collectors.joining(" ")));
             return "portal/cadastro";
