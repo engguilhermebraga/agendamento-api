@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import java.util.Optional;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -29,8 +30,7 @@ class JwtAuthenticationFilterTest {
     void tokenDeUsuarioRemovidoNaoAutentica() throws Exception {
         JwtTokenProvider provider = mock(JwtTokenProvider.class);
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
-        when(provider.validateToken("tok")).thenReturn(true);
-        when(provider.getUsuarioFromToken("tok")).thenReturn("admin-antigo");
+        when(provider.usuarioSeValido("tok")).thenReturn(Optional.of("admin-antigo"));
         when(userDetailsService.loadUserByUsername("admin-antigo"))
                 .thenThrow(new UsernameNotFoundException("admin-antigo"));
 
@@ -42,6 +42,26 @@ class JwtAuthenticationFilterTest {
                 .doFilter(request, new MockHttpServletResponse(), chain);
 
         verify(chain, times(1)).doFilter(any(), any());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    @DisplayName("token expirado (ou que expira no meio da requisição): segue sem autenticar, sem 500")
+    void tokenExpiradoNaoDerrubaARequisicao() throws Exception {
+        // Provedor real com um token já vencido: a leitura única não pode lançar ExpiredJwtException
+        JwtTokenProvider provider = mock(JwtTokenProvider.class);
+        when(provider.usuarioSeValido("vencido")).thenReturn(Optional.empty());
+        UserDetailsService userDetailsService = mock(UserDetailsService.class);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/servicos");
+        request.addHeader("Authorization", "Bearer vencido");
+        FilterChain chain = mock(FilterChain.class);
+
+        new JwtAuthenticationFilter(provider, userDetailsService)
+                .doFilter(request, new MockHttpServletResponse(), chain);
+
+        verify(chain, times(1)).doFilter(any(), any());
+        verifyNoInteractions(userDetailsService);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 }

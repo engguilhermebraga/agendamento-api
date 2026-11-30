@@ -5,6 +5,7 @@ import com.guilhermebraga.agendamento_api.dto.response.ProfissionalResponse;
 import com.guilhermebraga.agendamento_api.entity.Profissional;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
+import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.mapper.ProfissionalMapper;
 import com.guilhermebraga.agendamento_api.repository.ProfissionalRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import java.util.List;
 public class ProfissionalService {
 
     private final ProfissionalRepository profissionalRepository;
+    private final AgendamentoRepository agendamentoRepository;
     private final ProfissionalMapper profissionalMapper;
 
     /**
@@ -98,6 +100,11 @@ public class ProfissionalService {
     public void deletar(Long id) {
         log.info("Deletando profissional: id={}", id);
         buscarOuLancarExcecao(id);
+        // O histórico de agendamentos (inclusive cancelados e concluídos) aponta para o registro
+        if (agendamentoRepository.existsByProfissionalId(id)) {
+            throw new BusinessException("Não é possível excluir este profissional: ele tem agendamentos no histórico "
+                    + "(inclusive cancelados ou concluídos).");
+        }
         profissionalRepository.deleteById(id);
         log.info("Profissional deletado: id={}", id);
     }

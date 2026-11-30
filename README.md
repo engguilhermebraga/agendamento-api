@@ -128,7 +128,9 @@ com.guilhermebraga.agendamento_api/
       CONCLUIDO  (estado terminal)
 ```
 
-> A verificação de conflito de horário usa JPQL com algoritmo de overlap de intervalos (`dataHoraFim` calculado e persistido). Apenas agendamentos `AGENDADO` ou `CONFIRMADO` bloqueiam o horário.
+> A verificação de conflito de horário usa JPQL com algoritmo de overlap de intervalos (`dataHoraFim` calculado e persistido). Apenas agendamentos `AGENDADO` ou `CONFIRMADO` bloqueiam o horário. Durante a reserva, a linha do profissional fica travada (`SELECT ... FOR UPDATE`): duas reservas simultâneas do mesmo horário são feitas uma depois da outra, e a segunda recebe o aviso de conflito.
+>
+> Todo agendamento nasce `AGENDADO`, e mudar o status pela edição (API ou painel) segue as mesmas transições do `PATCH /status`. Profissional ou serviço com agendamentos no histórico não pode ser excluído (409 com mensagem clara).
 
 > **Horário de funcionamento:** o atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia, num dia em que a clínica abre. Também não se agenda no passado. A regra fica no serviço e vale igual para a API (409), o painel e o portal (que nem oferece horários em dia fechado). Configuração inválida impede a aplicação de subir, com mensagem dizendo o que corrigir.
 >
@@ -320,7 +322,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**248 testes** distribuídos em 5 camadas:
+**262 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -352,6 +354,7 @@ docker compose up --build
 - Os dados ficam no volume `mysql-dados` e sobrevivem a `docker compose down`. Para apagar tudo: `docker compose down -v`.
 - A imagem é construída em duas etapas: o build usa o Maven Wrapper do projeto (com a verificação de SHA-256 do Maven), e a imagem final tem só o JRE e roda com um usuário sem privilégios. O CI faz o build da imagem em todo PR.
 - Para mudar a porta no seu computador, use `APP_PORT` no `.env`.
+- O container roda no fuso `America/Sao_Paulo` (variável `TZ`). Os horários são gravados na hora local da clínica, e as regras "no passado", horários de hoje e antecedência do cancelamento dependem desse fuso. Sem ele, o container ficaria em UTC, 3 horas à frente.
 
 ---
 

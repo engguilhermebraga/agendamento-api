@@ -73,7 +73,7 @@ public class AgendamentoService {
         Cliente cliente = clienteRepository.findById(request.getClienteId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente", request.getClienteId()));
 
-        Profissional profissional = profissionalRepository.findById(request.getProfissionalId())
+        Profissional profissional = profissionalRepository.findByIdComBloqueio(request.getProfissionalId())
                 .orElseThrow(() -> new ResourceNotFoundException("Profissional", request.getProfissionalId()));
 
         Servico servico = servicoRepository.findById(request.getServicoId())
@@ -162,11 +162,16 @@ public class AgendamentoService {
                         "Agendamentos cancelados não podem ser alterados.");
             }
 
+            // Mudança de status pela edição segue o mesmo fluxo do PATCH /status
+            if (request.getStatus() != null && request.getStatus() != agendamento.getStatus()) {
+                validarTransicaoStatus(agendamento.getStatus(), request.getStatus());
+            }
+
             // Busca as entidades relacionadas
             Cliente cliente = clienteRepository.findById(request.getClienteId())
                     .orElseThrow(() -> new ResourceNotFoundException("Cliente", request.getClienteId()));
 
-            Profissional profissional = profissionalRepository.findById(request.getProfissionalId())
+            Profissional profissional = profissionalRepository.findByIdComBloqueio(request.getProfissionalId())
                     .orElseThrow(() -> new ResourceNotFoundException("Profissional", request.getProfissionalId()));
 
             Servico servico = servicoRepository.findById(request.getServicoId())
@@ -175,11 +180,18 @@ public class AgendamentoService {
             // Calcula o novo horário de término
             LocalDateTime dataHora = Objects.requireNonNull(request.getDataHora(), "dataHora é obrigatória");
             LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
-            // Passado só se a data mudou: editar outros dados de um agendamento antigo continua possível
-            if (!dataHora.equals(agendamento.getDataHora())) {
+            // Regras de horário só quando o horário muda (data, serviço ou profissional): editar outros
+            // dados de um agendamento antigo, ou que ficou fora de um expediente alterado depois, continua possível
+            boolean mudouData = !dataHora.equals(agendamento.getDataHora());
+            boolean mudouHorario = mudouData
+                    || !profissional.getId().equals(agendamento.getProfissional().getId())
+                    || !servico.getId().equals(agendamento.getServico().getId());
+            if (mudouData) {
                 validarNaoPassado(dataHora);
             }
-            validarExpediente(profissional, dataHora, dataHoraFim);
+            if (mudouHorario) {
+                validarExpediente(profissional, dataHora, dataHoraFim);
+            }
 
             // Verifica conflito ignorando o próprio agendamento
             List<Agendamento> conflitos = agendamentoRepository.findConflitosHorarioExcluindoId(
@@ -297,8 +309,8 @@ public class AgendamentoService {
         Servico servico = servicoRepository.findById(servicoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Serviço", servicoId));
 
-        // Dia fechado (dia da semana fora da lista ou feriado): nenhum horário
-        if (!horarioFuncionamento.abertoEm(data)) {
+        // Dia fechado (dia da semana fora da lista ou feriado) ou que já passou: nenhum horário
+        if (!horarioFuncionamento.abertoEm(data) || data.isBefore(LocalDate.now())) {
             return List.of();
         }
 
@@ -313,28 +325,25 @@ public class AgendamentoService {
         List<Agendamento> agendamentosDoDia = agendamentoRepository
                 .findConflitosHorario(profissionalId, inicioDia, fimDia, STATUS_ATIVOS);
 
-        // Gera todos os slots possíveis e remove os ocupados
+        // Gera os slots de 30 em 30 minutos e remove os ocupados. A conta é feita com LocalDateTime:
+        // com LocalTime, um expediente até 23:30 ou mais voltaria para 00:00 e o laço nunca terminaria.
         List<LocalTime> slots = new ArrayList<>();
-        LocalTime slot = inicio;
+        LocalDateTime fimExpediente = data.atTime(fim);
+        LocalDateTime agora = LocalDateTime.now();
 
-        while (!slot.plusMinutes(duracaoMinutos).isAfter(fim)) {
-            LocalDateTime slotInicio = data.atTime(slot);
+        for (LocalDateTime slotInicio = data.atTime(inicio);
+             !slotInicio.plusMinutes(duracaoMinutos).isAfter(fimExpediente);
+             slotInicio = slotInicio.plusMinutes(30)) {
             LocalDateTime slotFim = slotInicio.plusMinutes(duracaoMinutos);
+            LocalDateTime inicioSlot = slotInicio;
 
             boolean ocupado = agendamentosDoDia.stream().anyMatch(a ->
-                    a.getDataHora().isBefore(slotFim) && slotInicio.isBefore(a.getDataHoraFim())
-            );
+                    a.getDataHora().isBefore(slotFim) && inicioSlot.isBefore(a.getDataHoraFim()));
 
-            // Se a data é hoje, ignora slots no passado
-            if (data.equals(LocalDate.now()) && slot.isBefore(LocalTime.now())) {
-                ocupado = true;
+            // Hoje: ignora os horários que já passaram
+            if (!ocupado && !slotInicio.isBefore(agora)) {
+                slots.add(slotInicio.toLocalTime());
             }
-
-            if (!ocupado) {
-                slots.add(slot);
-            }
-
-            slot = slot.plusMinutes(30); // slots de 30 em 30 minutos
         }
 
         return slots;
@@ -408,7 +417,7 @@ public class AgendamentoService {
         Cliente cliente = clienteRepository.findById(clienteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente", clienteId));
 
-        Profissional profissional = profissionalRepository.findById(profissionalId)
+        Profissional profissional = profissionalRepository.findByIdComBloqueio(profissionalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Profissional", profissionalId));
 
         Servico servico = servicoRepository.findById(servicoId)

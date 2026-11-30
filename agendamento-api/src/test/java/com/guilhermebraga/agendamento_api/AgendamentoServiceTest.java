@@ -225,7 +225,7 @@ class AgendamentoServiceTest {
         void deveCriarAgendamentoComSucesso() {
             // Arrange — configura todos os mocks para o fluxo feliz
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             when(agendamentoRepository.findConflitosHorario(anyLong(), any(), any(), anyList()))
                     .thenReturn(Collections.emptyList());
@@ -257,7 +257,7 @@ class AgendamentoServiceTest {
         void deveLancarExcecaoQuandoHouverConflitoDeHorario() {
             // Arrange — simula conflito retornando um agendamento existente
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             when(agendamentoRepository.findConflitosHorario(anyLong(), any(), any(), anyList()))
                     .thenReturn(List.of(criarAgendamentoConflitante()));
@@ -283,7 +283,7 @@ class AgendamentoServiceTest {
                     .build();
 
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             // Simula que o repository encontrou conflito (overlap: 10:30 < 11:00 e 10:00 < 11:30)
             when(agendamentoRepository.findConflitosHorario(
@@ -317,7 +317,7 @@ class AgendamentoServiceTest {
         @DisplayName("deve lançar ResourceNotFoundException quando profissional não existir")
         void deveLancarExcecaoQuandoProfissionalNaoEncontrado() {
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.empty());
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> agendamentoService.criar(requestValido))
                     .isInstanceOf(ResourceNotFoundException.class)
@@ -331,7 +331,7 @@ class AgendamentoServiceTest {
         @DisplayName("deve lançar ResourceNotFoundException quando serviço não existir")
         void deveLancarExcecaoQuandoServicoNaoEncontrado() {
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> agendamentoService.criar(requestValido))
@@ -362,7 +362,7 @@ class AgendamentoServiceTest {
             LocalDateTime fimEsperado = dataHoraFutura.plusMinutes(90);
 
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(2L)).thenReturn(Optional.of(servico90min));
             // Verifica que o repository é chamado com a dataHoraFim calculada corretamente
             when(agendamentoRepository.findConflitosHorario(
@@ -540,7 +540,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.AGENDADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             when(agendamentoRepository.findConflitosHorarioExcluindoId(
                     anyLong(), any(), any(), anyList(), anyLong()))
@@ -567,7 +567,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.CONFIRMADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             when(agendamentoRepository.findConflitosHorarioExcluindoId(
                     anyLong(), any(), any(), anyList(), anyLong()))
@@ -614,7 +614,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.AGENDADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             // Simula conflito com outro agendamento existente
             when(agendamentoRepository.findConflitosHorarioExcluindoId(
@@ -657,7 +657,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.AGENDADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.empty());
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> agendamentoService.atualizar(1L, requestValido))
                     .isInstanceOf(ResourceNotFoundException.class)
@@ -670,7 +670,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.AGENDADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> agendamentoService.atualizar(1L, requestValido))
@@ -684,7 +684,7 @@ class AgendamentoServiceTest {
             agendamento.setStatus(StatusAgendamento.AGENDADO);
             when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
             when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-            when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+            when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
             when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
             when(agendamentoRepository.findConflitosHorarioExcluindoId(
                     anyLong(), any(), any(), anyList(), eq(1L)))

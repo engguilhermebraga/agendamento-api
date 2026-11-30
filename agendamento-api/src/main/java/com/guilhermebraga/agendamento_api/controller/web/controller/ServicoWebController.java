@@ -2,13 +2,17 @@ package com.guilhermebraga.agendamento_api.controller.web.controller;
 
 import com.guilhermebraga.agendamento_api.dto.request.ServicoRequest;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
+@Slf4j
 @RequestMapping("/web/servicos")
 @RequiredArgsConstructor
 public class ServicoWebController {
@@ -30,13 +34,10 @@ public class ServicoWebController {
     }
 
     @PostMapping
-    public String criar(@ModelAttribute ServicoRequest request, RedirectAttributes redirectAttributes) {
-        try {
-            servicoService.criar(request);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Servico cadastrado com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+    public String criar(@Valid @ModelAttribute ServicoRequest request, BindingResult validacao,
+                        RedirectAttributes redirectAttributes) {
+        AcaoDoPainel.executar(validacao, redirectAttributes, "Serviço cadastrado com sucesso!", log,
+                () -> servicoService.criar(request));
         return "redirect:/web/servicos";
     }
 
@@ -56,25 +57,17 @@ public class ServicoWebController {
     }
 
     @PostMapping("/{id}")
-    public String atualizar(@PathVariable Long id, @ModelAttribute ServicoRequest request,
-                            RedirectAttributes redirectAttributes) {
-        try {
-            servicoService.atualizar(id, request);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Servico atualizado com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+    public String atualizar(@PathVariable Long id, @Valid @ModelAttribute ServicoRequest request,
+                            BindingResult validacao, RedirectAttributes redirectAttributes) {
+        AcaoDoPainel.executar(validacao, redirectAttributes, "Serviço atualizado com sucesso!", log,
+                () -> servicoService.atualizar(id, request));
         return "redirect:/web/servicos";
     }
 
     @PostMapping("/{id}/deletar")
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            servicoService.deletar(id);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Serviço removido com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+        AcaoDoPainel.executar(null, redirectAttributes, "Serviço removido com sucesso!", log,
+                () -> servicoService.deletar(id));
         return "redirect:/web/servicos";
     }
 }

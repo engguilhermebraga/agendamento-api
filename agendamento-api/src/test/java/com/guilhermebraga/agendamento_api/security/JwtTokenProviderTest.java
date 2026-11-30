@@ -70,6 +70,18 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    @DisplayName("usuarioSeValido: devolve o usuário numa leitura só; token inválido ou lixo → vazio, sem exceção")
+    void usuarioSeValido() {
+        JwtTokenProvider a = new JwtTokenProvider("", UM_DIA_MS, ambiente("dev"));
+        JwtTokenProvider b = new JwtTokenProvider("", UM_DIA_MS, ambiente("dev"));
+
+        assertThat(a.usuarioSeValido(a.generateToken("admin"))).contains("admin");
+        assertThat(b.usuarioSeValido(a.generateToken("admin"))).isEmpty();
+        assertThat(a.usuarioSeValido("nao-e-um-jwt")).isEmpty();
+        assertThat(a.usuarioSeValido("")).isEmpty();
+    }
+
+    @Test
     @DisplayName("segredo com menos de 64 bytes: não sobe")
     void segredoCurtoFalha() {
         String curto = SEGREDO_VALIDO.substring(1);

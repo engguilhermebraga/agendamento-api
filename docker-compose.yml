@@ -32,6 +32,8 @@ services:
       - "${APP_PORT:-8081}:8081"
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      # Fuso da clínica: as regras de horário usam a hora local (padrão: Brasília)
+      TZ: ${TZ:-America/Sao_Paulo}
       DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-agendamento_db}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}

@@ -34,6 +34,12 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
      */
     List<Agendamento> findByProfissionalId(Long profissionalId);
 
+    /** Há algum agendamento (de qualquer status) com este profissional? */
+    boolean existsByProfissionalId(Long profissionalId);
+
+    /** Há algum agendamento (de qualquer status) com este serviço? */
+    boolean existsByServicoId(Long servicoId);
+
     /**
      * Encontra agendamentos por ID do serviço.
      * 
