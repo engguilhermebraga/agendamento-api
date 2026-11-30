@@ -166,6 +166,10 @@ public class PortalAgendamentoController {
                                        RedirectAttributes redirect,
                                        SessionStatus sessionStatus) {
         if (!isLogado(session)) return "redirect:/portal";
+        // Sessão nova ou etapa pulada: volta para a que falta, como os GETs fazem
+        if (form.getServicoId() == null) return "redirect:/portal/agendar/servico";
+        if (form.getProfissionalId() == null) return "redirect:/portal/agendar/profissional";
+        if (form.getData() == null || form.getHorario() == null) return "redirect:/portal/agendar/horario";
 
         Cliente cliente = Objects.requireNonNull((Cliente) session.getAttribute("clienteLogado"));
         LocalDateTime dataHora = LocalDateTime.of(form.getData(), form.getHorario());
