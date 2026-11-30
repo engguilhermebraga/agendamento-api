@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import com.guilhermebraga.agendamento_api.config.HorarioFuncionamento;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -66,6 +68,9 @@ class AgendamentoServiceTest {
 
     @Mock
     private AgendamentoMapper agendamentoMapper;
+
+    @Spy
+    private HorarioFuncionamento horarioFuncionamento = HorarioFuncionamento.padrao();
 
     @InjectMocks
     private AgendamentoService agendamentoService;

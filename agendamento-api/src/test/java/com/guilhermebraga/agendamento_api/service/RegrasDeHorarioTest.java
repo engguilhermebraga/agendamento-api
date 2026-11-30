@@ -1,5 +1,6 @@
 package com.guilhermebraga.agendamento_api.service;
 
+import com.guilhermebraga.agendamento_api.config.HorarioFuncionamento;
 import com.guilhermebraga.agendamento_api.dto.request.AgendamentoRequest;
 import com.guilhermebraga.agendamento_api.entity.Agendamento;
 import com.guilhermebraga.agendamento_api.entity.Cliente;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -27,10 +29,14 @@ import org.mockito.quality.Strictness;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,13 +53,15 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("AgendamentoService — horário de funcionamento e data passada")
-class HorarioFuncionamentoTest {
+class RegrasDeHorarioTest {
 
     @Mock private AgendamentoRepository agendamentoRepository;
     @Mock private ClienteRepository clienteRepository;
     @Mock private ProfissionalRepository profissionalRepository;
     @Mock private ServicoRepository servicoRepository;
     @Mock private AgendamentoMapper agendamentoMapper;
+
+    @Spy private HorarioFuncionamento horario = HorarioFuncionamento.padrao();
 
     @InjectMocks
     private AgendamentoService service;
@@ -150,5 +158,34 @@ class HorarioFuncionamentoTest {
         assertThatThrownBy(() -> service.atualizar(9L, request(LocalDate.now().minusDays(1).atTime(10, 0))))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("passado");
+    }
+
+    /** Serviço com a clínica fechada aos domingos e num feriado avulso. */
+    private AgendamentoService servicoComDiasFechados(LocalDate feriado) {
+        HorarioFuncionamento config = new HorarioFuncionamento(LocalTime.of(8, 0), LocalTime.of(18, 0),
+                EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.SATURDAY), List.of(feriado.toString()));
+        return new AgendamentoService(agendamentoRepository, clienteRepository, profissionalRepository,
+                servicoRepository, agendamentoMapper, config);
+    }
+
+    @Test
+    @DisplayName("dia em que a clínica não abre (domingo ou feriado): recusado e sem horários na lista")
+    void diaFechado() {
+        LocalDate domingo = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.SUNDAY));
+        LocalDate feriado = domingo.plusDays(2); // terça
+        AgendamentoService fechado = servicoComDiasFechados(feriado);
+
+        assertThatThrownBy(() -> fechado.criar(request(domingo.atTime(10, 0))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("não abre neste dia (domingo)");
+        assertThatThrownBy(() -> fechado.criarPeloPortal(1L, 1L, 1L, feriado.atTime(10, 0)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("(feriado)");
+        assertThat(fechado.buscarHorariosDisponiveis(1L, 1L, domingo)).isEmpty();
+        assertThat(fechado.buscarHorariosDisponiveis(1L, 1L, feriado)).isEmpty();
+        // segunda abre normalmente
+        assertThatCode(() -> fechado.criar(request(domingo.plusDays(1).atTime(10, 0)))).doesNotThrowAnyException();
+        assertThat(fechado.buscarHorariosDisponiveis(1L, 1L, domingo.plusDays(1))).contains(LocalTime.of(8, 0));
+        verify(agendamentoRepository, org.mockito.Mockito.times(1)).save(any());
     }
 }

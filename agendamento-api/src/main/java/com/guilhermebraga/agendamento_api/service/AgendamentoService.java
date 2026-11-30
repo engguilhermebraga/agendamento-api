@@ -1,5 +1,6 @@
 package com.guilhermebraga.agendamento_api.service;
 
+import com.guilhermebraga.agendamento_api.config.HorarioFuncionamento;
 import com.guilhermebraga.agendamento_api.dto.request.AgendamentoRequest;
 import com.guilhermebraga.agendamento_api.dto.response.AgendamentoResponse;
 import com.guilhermebraga.agendamento_api.entity.*;
@@ -10,7 +11,6 @@ import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.repository.ClienteRepository;
 import com.guilhermebraga.agendamento_api.repository.ProfissionalRepository;
 import com.guilhermebraga.agendamento_api.repository.ServicoRepository;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -48,28 +47,12 @@ public class AgendamentoService {
     private final ProfissionalRepository profissionalRepository;
     private final ServicoRepository servicoRepository;
     private final AgendamentoMapper agendamentoMapper;
+    /** Expediente, dias da semana e feriados ({@code agendamento.horario.*}). */
+    private final HorarioFuncionamento horarioFuncionamento;
 
     @Value("${agendamento.cancelamento.antecedencia-horas:2}")
     private int antecedenciaCancelamentoHoras;
 
-    /** Horário de funcionamento. Os valores iniciais valem quando não há Spring (testes unitários). */
-    @Value("${agendamento.horario.inicio:08:00}")
-    private LocalTime horarioInicio = LocalTime.of(8, 0);
-
-    @Value("${agendamento.horario.fim:18:00}")
-    private LocalTime horarioFim = LocalTime.of(18, 0);
-
-    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
-
-    /** Falha ao iniciar se o expediente configurado não fizer sentido (ex.: início 18:00 e fim 08:00). */
-    @PostConstruct
-    void validarExpedienteConfigurado() {
-        if (!horarioInicio.isBefore(horarioFim)) {
-            throw new IllegalStateException(
-                "agendamento.horario.inicio (" + horarioInicio.format(HORA) + ") precisa ser anterior a "
-                + "agendamento.horario.fim (" + horarioFim.format(HORA) + ").");
-        }
-    }
 
     // Status ativos — únicos que bloqueiam horário e geram conflito
     private static final List<StatusAgendamento> STATUS_ATIVOS =
@@ -314,8 +297,13 @@ public class AgendamentoService {
         Servico servico = servicoRepository.findById(servicoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Serviço", servicoId));
 
-        LocalTime inicio = horarioInicio;
-        LocalTime fim = horarioFim;
+        // Dia fechado (dia da semana fora da lista ou feriado): nenhum horário
+        if (!horarioFuncionamento.abertoEm(data)) {
+            return List.of();
+        }
+
+        LocalTime inicio = horarioFuncionamento.getInicio();
+        LocalTime fim = horarioFuncionamento.getFim();
         int duracaoMinutos = servico.getDuracaoMinutos();
 
         // Busca agendamentos ativos do profissional nesse dia
@@ -463,14 +451,17 @@ public class AgendamentoService {
         }
     }
 
-    /** O atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia. */
+    /**
+     * A clínica precisa abrir no dia (dia da semana e feriados) e o atendimento inteiro
+     * (início + duração do serviço) precisa caber no expediente do mesmo dia.
+     */
     private void validarExpediente(LocalDateTime inicio, LocalDateTime fim) {
-        boolean dentro = inicio.toLocalDate().equals(fim.toLocalDate())
-                && !inicio.toLocalTime().isBefore(horarioInicio)
-                && !fim.toLocalTime().isAfter(horarioFim);
-        if (!dentro) {
+        horarioFuncionamento.motivoFechado(inicio.toLocalDate()).ifPresent(motivo -> {
+            throw new BusinessException("A clínica não abre neste dia (" + motivo + "). Escolha outra data.");
+        });
+        if (!horarioFuncionamento.cabeNoExpediente(inicio, fim)) {
             throw new BusinessException("O agendamento precisa começar e terminar dentro do horário de "
-                    + "funcionamento (" + horarioInicio.format(HORA) + " às " + horarioFim.format(HORA) + ").");
+                    + "funcionamento (" + horarioFuncionamento.descricaoExpediente() + ").");
         }
     }
 

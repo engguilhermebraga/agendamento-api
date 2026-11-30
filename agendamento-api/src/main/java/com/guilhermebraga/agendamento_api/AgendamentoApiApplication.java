@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Classe principal da aplicação Agendamento API.
@@ -14,6 +15,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @author Guilherme Braga
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan // registra as classes @ConfigurationProperties (ex.: HorarioFuncionamento)
 public class AgendamentoApiApplication {
 
 
