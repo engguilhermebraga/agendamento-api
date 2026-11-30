@@ -41,10 +41,12 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Criação e gestão de **agendamentos** com validação de conflito de horário, horário de funcionamento e data passada
 - Transição de status: `AGENDADO → CONFIRMADO → CONCLUIDO` (ou `CANCELADO`)
 - Busca e filtragem em todas as listagens
+- **Acesso ao portal** no detalhe do cliente: gera o link para o cliente criar a senha (ou redefinir, se esqueceu). Ver [Acesso ao portal](#acesso-ao-portal-ativação-e-redefinição-de-senha)
 - Dashboard com métricas em tempo real (totais, agendamentos do dia, gráficos)
 
 ### Portal do Cliente (`/portal`)
 - Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
+- Ativação da conta pelo link enviado pela clínica, para quem foi cadastrado pelo painel ou pela API (`/portal/ativar`)
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
@@ -177,7 +179,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 210, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 281, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -264,6 +266,7 @@ Base: `/api/v1/`
 | `GET /clientes/{id}` | Buscar por ID | USER |
 | `PUT /clientes/{id}` | Atualizar | ADMIN |
 | `DELETE /clientes/{id}` | Remover | ADMIN |
+| `POST /clientes/{id}/link-ativacao` | Gerar link de acesso ao portal | ADMIN |
 | `GET /profissionais` | Listar todos | USER |
 | `GET /profissionais/{id}` | Buscar por ID | USER |
 | `POST /profissionais` | Cadastrar | ADMIN |
@@ -322,14 +325,14 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**262 testes** distribuídos em 5 camadas:
+**281 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
 | Unitária | JUnit 5 + Mockito | Serviços em isolamento total |
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
-| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status e as 4 etapas de agendamento do portal |
+| Integração | MockMvc + H2 real | Fluxo completo criação → transições de status, as 4 etapas de agendamento do portal e a ativação de conta pelo link |
 | Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
 ---
@@ -413,6 +416,26 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 Gere uma senha forte com `openssl rand -base64 24`.
 
 > **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (24 h por padrão), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
+
+### Acesso ao portal: ativação e redefinição de senha
+
+Cliente cadastrado pelo painel ou pela API não tem senha e não entra no portal. Liberar a conta só com e-mail e CPF deixaria qualquer pessoa que conheça esses dados tomar a conta, então a clínica entrega um **link de uso único**:
+
+1. No painel, em **Clientes → detalhe → Acesso ao portal**, clique em **Gerar link de ativação** (ou chame `POST /api/v1/clientes/{id}/link-ativacao`).
+2. Envie o link só ao cliente (WhatsApp, e-mail). No painel ele aparece uma única vez.
+3. O cliente abre o link, cria a senha e já entra no portal. Depois disso, faz login com e-mail e senha.
+
+O mesmo botão vira **Gerar link para redefinir a senha** quando o cliente já tem acesso e esqueceu a senha.
+
+- O código do link tem 256 bits aleatórios e o banco guarda só o hash SHA-256 dele: quem lê o banco ou o log não consegue usar o link.
+- Vale uma vez e até a validade. Gerar outro anula o anterior. Link inválido, vencido ou já usado mostra a mesma mensagem genérica.
+- A página do link não envia o endereço para outros sites (`Referrer-Policy: no-referrer`).
+- Limite conhecido: redefinir a senha não encerra sessões do portal já abertas em outros aparelhos (elas duram até o logout ou o fim da sessão).
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `AGENDAMENTO_PORTAL_ATIVACAO_VALIDADE` | `48h` | Validade do link (`30m`, `48h`, `2d`) |
+| `AGENDAMENTO_PORTAL_URL_BASE` | endereço da requisição | Endereço público usado no link, ex.: `https://agenda.suaclinica.com.br`. Defina quando houver proxy ou domínio na frente da aplicação (precisa começar com `http://` ou `https://`). |
 
 ---
 

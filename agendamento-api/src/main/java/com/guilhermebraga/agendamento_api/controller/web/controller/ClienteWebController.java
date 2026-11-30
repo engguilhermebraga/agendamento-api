@@ -1,10 +1,12 @@
 package com.guilhermebraga.agendamento_api.controller.web.controller;
 
+import com.guilhermebraga.agendamento_api.config.LinkDoPortal;
 import com.guilhermebraga.agendamento_api.dto.request.ClienteRequest;
 import com.guilhermebraga.agendamento_api.dto.response.ClienteResponse;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
+import com.guilhermebraga.agendamento_api.service.AtivacaoPortalService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,8 @@ public class ClienteWebController {
 
     private final ClienteService clienteService;
     private final AgendamentoService agendamentoService;
+    private final AtivacaoPortalService ativacaoPortalService;
+    private final LinkDoPortal linkDoPortal;
 
     @GetMapping
     public String listar(Model model) {
@@ -71,7 +75,28 @@ public class ClienteWebController {
             model.addAttribute("menuAtivo", "clientes");
             model.addAttribute("cliente", clienteService.buscarPorId(id));
             model.addAttribute("agendamentos", agendamentoService.listarPorCliente(id));
+            model.addAttribute("acesso", ativacaoPortalService.acesso(id));
             return "clientes/detalhe";
+        } catch (ResourceNotFoundException e) {
+            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
+            return "redirect:/web/clientes";
+        }
+    }
+
+    /**
+     * Gera o link de acesso ao portal e volta ao detalhe, onde ele aparece uma única vez
+     * (atributo flash: some ao recarregar a página).
+     */
+    @PostMapping("/{id}/link-ativacao")
+    public String gerarLinkAtivacao(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            AtivacaoPortalService.LinkGerado gerado = ativacaoPortalService.gerarLink(id);
+            redirectAttributes.addFlashAttribute("linkAtivacao", linkDoPortal.ativacao(gerado.codigo()));
+            redirectAttributes.addFlashAttribute("linkValidoAte", gerado.validoAte());
+            redirectAttributes.addFlashAttribute("mensagemSucesso", gerado.redefinicao()
+                    ? "Link para redefinir a senha gerado. Envie ao cliente; o link anterior, se havia, deixou de valer."
+                    : "Link de ativação gerado. Envie ao cliente para ele criar a senha do portal.");
+            return "redirect:/web/clientes/" + id;
         } catch (ResourceNotFoundException e) {
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
             return "redirect:/web/clientes";

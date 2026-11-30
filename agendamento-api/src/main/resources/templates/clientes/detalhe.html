@@ -20,7 +20,7 @@
 
         <!-- ── Coluna esquerda: informações do cliente ─────────── -->
         <div class="col-lg-4">
-            <div class="card h-100">
+            <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold">
                         <i class="bi bi-person-fill me-1"></i>Informações
@@ -60,6 +60,53 @@
                        class="btn btn-success w-100">
                         <i class="bi bi-calendar-plus me-1"></i>Novo Agendamento
                     </a>
+                </div>
+            </div>
+
+            <!-- Acesso ao portal: link de uso único para o cliente criar ou redefinir a senha -->
+            <div class="card mt-4" id="acessoPortal">
+                <div class="card-header fw-semibold">
+                    <i class="bi bi-key-fill me-1"></i>Acesso ao portal
+                </div>
+                <div class="card-body small">
+                    <p class="mb-2">
+                        <span th:if="${acesso.temSenha}" class="badge bg-success">Ativo</span>
+                        <span th:unless="${acesso.temSenha}" class="badge bg-secondary">Sem acesso</span>
+                        <span th:if="${acesso.linkValidoAte != null}" class="text-muted ms-1">
+                            Link pendente até
+                            <span th:text="${#temporals.format(acesso.linkValidoAte, 'dd/MM/yyyy HH:mm')}"></span>
+                        </span>
+                    </p>
+                    <p class="text-muted mb-3" th:text="${acesso.temSenha}
+                            ? 'O cliente já entra no portal. Se ele esqueceu a senha, gere um link para redefinir.'
+                            : 'O cliente ainda não tem senha. Gere o link e envie a ele para criar a senha.'"></p>
+
+                    <div th:if="${linkAtivacao}" class="alert alert-warning py-2">
+                        <label for="linkAtivacao" class="form-label fw-semibold mb-1">
+                            Envie este link só ao cliente
+                        </label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="linkAtivacao" class="form-control font-monospace"
+                                   th:value="${linkAtivacao}" readonly/>
+                            <button type="button" class="btn btn-outline-secondary" id="btnCopiarLink"
+                                    title="Copiar link"><i class="bi bi-clipboard"></i></button>
+                        </div>
+                        <div class="mt-1">
+                            Vale uma vez, até
+                            <span th:text="${#temporals.format(linkValidoAte, 'dd/MM/yyyy HH:mm')}"></span>.
+                            Ele não aparece de novo: se perder, gere outro.
+                        </div>
+                    </div>
+
+                    <form th:action="@{/web/clientes/{id}/link-ativacao(id=${cliente.id})}" method="post"
+                          onsubmit="return confirm('Gerar um novo link? Se houver um link pendente, ele deixa de valer.')">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                            <i class="bi bi-link-45deg me-1"></i>
+                            <span th:text="${acesso.temSenha} ? 'Gerar link para redefinir a senha' : 'Gerar link de ativação'">
+                                Gerar link de ativação
+                            </span>
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -120,6 +167,22 @@
 
     </div>
 
+<script>
+    (function () {
+        var btn = document.getElementById('btnCopiarLink');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var campo = document.getElementById('linkAtivacao');
+            campo.select();
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(campo.value);
+            } else {
+                document.execCommand('copy');
+            }
+            btn.innerHTML = '<i class="bi bi-clipboard-check"></i>';
+        });
+    })();
+</script>
 </div>
 </body>
 </html>

@@ -33,6 +33,10 @@ public class ClienteService {
     private final ClienteMapper clienteMapper;
     private final PasswordEncoder passwordEncoder;
 
+    /** Quem a clínica cadastrou não se cadastra de novo no portal: ativa a conta pelo link. */
+    static final String JA_CADASTRADO_PELA_CLINICA =
+            "Se você foi cadastrado pela clínica, faça login ou peça a ela o link de ativação.";
+
     /**
      * Cadastra novo cliente após validar duplicidade de CPF e e-mail.
      */
@@ -140,12 +144,12 @@ public class ClienteService {
 
         if (clienteRepository.findByEmail(email).isPresent()) {
             throw new BusinessException(
-                    "Já existe um cliente cadastrado com o e-mail: " + email);
+                    "Já existe um cliente cadastrado com o e-mail: " + email + ". " + JA_CADASTRADO_PELA_CLINICA);
         }
 
         if (clienteRepository.findByCpf(cpf).isPresent()) {
             throw new BusinessException(
-                    "Já existe um cliente cadastrado com o CPF: " + cpf);
+                    "Já existe um cliente cadastrado com o CPF: " + cpf + ". " + JA_CADASTRADO_PELA_CLINICA);
         }
 
         Cliente cliente = Cliente.builder()

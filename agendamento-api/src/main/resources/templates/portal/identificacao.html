@@ -64,6 +64,7 @@
         .alert { padding: 10px 14px; border-radius: 10px; margin-bottom: 18px; font-size: .875rem; display: flex; align-items: center; gap: 8px; }
         .alert-danger  { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
         .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .dica-ativacao { text-align: center; font-size: .8rem; color: #6b7280; margin-top: 6px; }
     </style>
 </head>
 <body>
@@ -114,6 +115,9 @@
     <a th:href="@{/portal/cadastro}" class="link-btn">
         <i class="bi bi-person-plus me-1"></i>Ainda não tem cadastro? Cadastre-se
     </a>
+    <p class="dica-ativacao">
+        Cadastrado pela clínica e ainda sem senha? Peça à clínica o link de ativação.
+    </p>
 </div>
 </body>
 </html>
