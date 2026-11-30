@@ -30,7 +30,7 @@ jobs:
 
       # 2. Configura o Java 21 (mesma versão do pom.xml)
       - name: Configurar Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -40,3 +40,25 @@ jobs:
       # 3. Compila o projeto e roda os testes
       - name: Build e Testes com Maven
         run: ./mvnw -B clean verify --no-transfer-progress
+
+  docker:
+    name: Build da imagem Docker
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Validar o docker-compose.yml
+        # Valores fictícios só para o compose resolver as variáveis obrigatórias
+        env:
+          DB_USER: ci
+          DB_PASSWORD: ci
+          MYSQL_ROOT_PASSWORD: ci
+          JWT_SECRET: ci
+          ADMIN_USERNAME: ci
+          ADMIN_PASSWORD: ci
+        run: docker compose config --quiet
+
+      - name: Build da imagem
+        run: docker build --tag agendamento-api:ci agendamento-api
