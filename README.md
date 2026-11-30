@@ -21,6 +21,7 @@ Aplicação web full-stack para gestão de agendamentos de serviços, composta p
 - [API REST](#api-rest)
 - [Testes](#testes)
 - [Qualidade de Código](#qualidade-de-código)
+- [Rodando com Docker](#rodando-com-docker)
 - [Configuração para Produção (MySQL)](#configuração-para-produção-mysql)
 - [Banco de Dados e Migrações](#banco-de-dados-e-migrações)
 - [Licença](#licença)
@@ -73,6 +74,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | H2 Database | — | Banco em memória (dev/testes) |
 | MySQL Connector | — | Driver para banco persistente (produção) |
 | Flyway | — | Migrações versionadas do esquema do banco |
+| Docker + Compose | — | Imagem da aplicação e MySQL para rodar com um comando |
 | Lombok | — | Redução de boilerplate |
 | JUnit 5 + Mockito | — | Testes unitários e de integração |
 | Maven | 3.9.x | Build e dependências |
@@ -325,6 +327,23 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ## Qualidade de Código
 
 O projeto usa [Qodana](https://www.jetbrains.com/qodana/) via GitHub Actions para análise estática automatizada a cada push e pull request. O workflow está em `.github/workflows/qodana_code_quality.yml`.
+
+---
+
+## Rodando com Docker
+
+Sobe a aplicação (perfil `prod`) e um MySQL 8.4 com um comando. Precisa só do Docker com o Compose.
+
+```bash
+cp .env.example .env      # preencha os valores vazios (senhas, JWT_SECRET)
+docker compose up --build
+```
+
+- Painel em `http://localhost:8081/web/login` (usuário e senha de `ADMIN_USERNAME`/`ADMIN_PASSWORD`) e API em `http://localhost:8081/api/v1`.
+- Os segredos do `.env.example` vêm vazios de propósito: sem eles, o Compose para com a mensagem `defina ... no .env`, em vez de subir com uma senha de exemplo conhecida. O `.env` é ignorado pelo git.
+- Os dados ficam no volume `mysql-dados` e sobrevivem a `docker compose down`. Para apagar tudo: `docker compose down -v`.
+- A imagem é construída em duas etapas: o build usa o Maven Wrapper do projeto (com a verificação de SHA-256 do Maven), e a imagem final tem só o JRE e roda com um usuário sem privilégios. O CI faz o build da imagem em todo PR.
+- Para mudar a porta no seu computador, use `APP_PORT` no `.env`.
 
 ---
 
