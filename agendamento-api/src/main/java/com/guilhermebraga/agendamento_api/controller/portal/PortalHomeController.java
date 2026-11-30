@@ -65,6 +65,15 @@ public class PortalHomeController {
     }
 
     /**
+     * Endereço do antigo fluxo de agendamento (wizard), removido. Mantido só para quem
+     * tiver o link salvo cair no fluxo atual em vez de um 404.
+     */
+    @GetMapping("/step1")
+    public String fluxoAntigo() {
+        return "redirect:/portal/agendar/servico";
+    }
+
+    /**
      * Login por e-mail + senha (BCrypt).
      */
     @PostMapping("/login")

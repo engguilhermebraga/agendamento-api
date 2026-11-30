@@ -6,7 +6,7 @@
     <div class="card p-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2 class="mb-0"><i class="bi bi-calendar3 me-2"></i>Meus Agendamentos</h2>
-            <a th:href="@{/portal/step1}" class="btn btn-portal btn-sm">
+            <a th:href="@{/portal/agendar/servico}" class="btn btn-portal btn-sm">
                 <i class="bi bi-plus-lg me-1"></i>Novo Agendamento
             </a>
         </div>
@@ -14,7 +14,7 @@
         <div th:if="${#lists.isEmpty(agendamentos)}" class="text-center py-5 text-muted">
             <i class="bi bi-calendar-x" style="font-size:2.5rem; display:block; margin-bottom:12px;"></i>
             <p>Você ainda não possui agendamentos.</p>
-            <a th:href="@{/portal/step1}" class="btn btn-portal mt-2">
+            <a th:href="@{/portal/agendar/servico}" class="btn btn-portal mt-2">
                 <i class="bi bi-calendar-plus me-1"></i>Agendar Agora
             </a>
         </div>
