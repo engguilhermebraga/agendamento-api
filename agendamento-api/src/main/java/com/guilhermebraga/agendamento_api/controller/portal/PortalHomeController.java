@@ -5,6 +5,7 @@ import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
+import com.guilhermebraga.agendamento_api.service.SenhaDoPortal;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
 import com.guilhermebraga.agendamento_api.dto.request.ClienteRequest;
 import jakarta.servlet.http.HttpServletRequest;
@@ -127,12 +128,10 @@ public class PortalHomeController {
                             HttpSession session,
                             RedirectAttributes redirect,
                             Model model) {
-        if (senha.length() < 6) {
-            model.addAttribute("mensagemErro", "A senha deve ter pelo menos 6 caracteres.");
-            return "portal/cadastro";
-        }
-        if (!senha.equals(confirmarSenha)) {
-            model.addAttribute("mensagemErro", "As senhas não conferem.");
+        try {
+            SenhaDoPortal.validar(senha, confirmarSenha);
+        } catch (BusinessException e) {
+            model.addAttribute("mensagemErro", e.getMessage());
             return "portal/cadastro";
         }
         // Mesmas regras do cadastro pela API e pelo painel (ClienteRequest): CPF com 11 dígitos,

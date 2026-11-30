@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
@@ -9,9 +10,14 @@ import java.time.LocalDateTime;
  * Entidade que representa um Cliente no sistema.
  * Mapeada para a tabela "clientes" no banco de dados.
  *
+ * <p>{@code @DynamicUpdate}: o UPDATE grava só as colunas alteradas. Sem ele, uma requisição que
+ * carregou o cliente antes de outra gravar (ex.: a clínica gera um link enquanto o cliente cria a
+ * senha) devolveria os valores antigos de todas as colunas e apagaria a senha nova.
+ *
  * @author Guilherme Braga
  */
 @Entity
+@DynamicUpdate
 @Table(name = "clientes")
 @Data
 @NoArgsConstructor
@@ -52,6 +58,19 @@ public class Cliente {
      */
     @Column(name = "senha", length = 255)
     private String senha;
+
+    /**
+     * Hash SHA-256 (hex) do código do link de ativação do portal. Nulo quando não há link pendente.
+     * O código em si nunca é gravado.
+     */
+    @Column(name = "token_ativacao_hash", length = 64, unique = true)
+    private String tokenAtivacaoHash;
+
+    /**
+     * Até quando o link de ativação vale.
+     */
+    @Column(name = "token_ativacao_expira_em")
+    private LocalDateTime tokenAtivacaoExpiraEm;
 
     /**
      * Data e hora de criação do registro.

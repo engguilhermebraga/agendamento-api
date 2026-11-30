@@ -1,7 +1,10 @@
 package com.guilhermebraga.agendamento_api.controller;
 
 import com.guilhermebraga.agendamento_api.dto.request.ClienteRequest;
+import com.guilhermebraga.agendamento_api.config.LinkDoPortal;
 import com.guilhermebraga.agendamento_api.dto.response.ClienteResponse;
+import com.guilhermebraga.agendamento_api.dto.response.LinkAtivacaoResponse;
+import com.guilhermebraga.agendamento_api.service.AtivacaoPortalService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -31,6 +34,8 @@ import java.util.List;
 public class ClienteController {
 
     private final ClienteService clienteService;
+    private final AtivacaoPortalService ativacaoPortalService;
+    private final LinkDoPortal linkDoPortal;
 
     /**
      * POST /api/v1/clientes — Cadastra novo cliente.
@@ -112,5 +117,25 @@ public class ClienteController {
             @PathVariable Long id) {
         clienteService.deletar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * POST /api/v1/clientes/{id}/link-ativacao — Gera o link de acesso ao portal.
+     */
+    @Operation(summary = "Gerar link de acesso ao portal",
+            description = "Gera um link de uso único para o cliente criar a senha do portal (ou redefinir, "
+                    + "se já tiver uma). Gerar outro anula o anterior. Entregue o link só ao próprio cliente.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Link gerado",
+                    content = @Content(schema = @Schema(implementation = LinkAtivacaoResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Cliente não encontrado", content = @Content)
+    })
+    @PostMapping("/{id}/link-ativacao")
+    public ResponseEntity<LinkAtivacaoResponse> gerarLinkAtivacao(
+            @Parameter(description = "ID do cliente", required = true)
+            @PathVariable Long id) {
+        AtivacaoPortalService.LinkGerado gerado = ativacaoPortalService.gerarLink(id);
+        return ResponseEntity.ok(new LinkAtivacaoResponse(linkDoPortal.ativacao(gerado.codigo()),
+                gerado.validoAte(), gerado.redefinicao()));
     }
 }
