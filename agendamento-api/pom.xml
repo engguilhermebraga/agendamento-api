@@ -96,6 +96,17 @@
             <artifactId>h2</artifactId>
         </dependency>
 
+        <!-- ===== FLYWAY (migrações versionadas do esquema; o Hibernate só valida) ===== -->
+        <!-- No Spring Boot 4 a autoconfiguração fica no starter; só o flyway-core não basta. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <!-- ===== MySQL (driver para ambiente de produção) ===== -->
         <dependency>
             <groupId>com.mysql</groupId>
