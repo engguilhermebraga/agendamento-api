@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 /**
  * Entidade que representa um Profissional no sistema.
@@ -50,6 +51,14 @@ public class Profissional {
      */
     @Column(name = "telefone", nullable = false, length = 20)
     private String telefone;
+
+    /** Início do expediente próprio do profissional; nulo = usa o expediente geral da clínica. */
+    @Column(name = "horario_inicio")
+    private LocalTime horarioInicio;
+
+    /** Fim do expediente próprio do profissional; nulo junto com {@link #horarioInicio}. */
+    @Column(name = "horario_fim")
+    private LocalTime horarioFim;
 
     /**
      * Data e hora de criação do registro — preenchido automaticamente.

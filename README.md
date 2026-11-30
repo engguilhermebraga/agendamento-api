@@ -137,6 +137,8 @@ com.guilhermebraga.agendamento_api/
 > | `AGENDAMENTO_HORARIO_INICIO` / `AGENDAMENTO_HORARIO_FIM` | `08:00` / `18:00` | `09:00` / `17:30` |
 > | `AGENDAMENTO_HORARIO_DIAS` | todos os dias | `MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY` (nomes em inglês) |
 > | `AGENDAMENTO_HORARIO_FERIADOS` | nenhum | `01-01,04-21,05-01,09-07,10-12,11-02,11-15,11-20,12-25,2027-02-09` (`MM-dd` repete todo ano; `yyyy-MM-dd` vale só naquela data, útil para feriados móveis como o Carnaval) |
+>
+> **Expediente por profissional:** cada profissional pode ter um horário próprio (`horarioInicio`/`horarioFim` na API, "Expediente próprio" no painel), que substitui o geral para ele, inclusive na lista de horários do portal. Os dois horários vão juntos; vazios, vale o geral. Dias da semana e feriados continuam sendo os da clínica.
 
 ---
 
@@ -318,7 +320,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**244 testes** distribuídos em 5 camadas:
+**248 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|

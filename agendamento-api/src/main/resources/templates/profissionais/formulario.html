@@ -22,6 +22,15 @@
                 <label for="telefone">Telefone</label>
                 <input type="text" id="telefone" th:field="*{telefone}" required minlength="10" maxlength="20">
             </div>
+            <div class="form-group">
+                <label>Expediente próprio (opcional)</label>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <input type="time" id="horarioInicio" th:field="*{horarioInicio}" aria-label="Início do expediente">
+                    <span>às</span>
+                    <input type="time" id="horarioFim" th:field="*{horarioFim}" aria-label="Fim do expediente">
+                </div>
+                <small class="text-muted">Deixe os dois vazios para usar o horário geral da clínica.</small>
+            </div>
             <button type="submit" class="btn btn-primary">Salvar</button>
             <a th:href="@{/web/profissionais}" class="btn btn-danger" style="margin-left: 0.5rem;">Cancelar</a>
         </form>

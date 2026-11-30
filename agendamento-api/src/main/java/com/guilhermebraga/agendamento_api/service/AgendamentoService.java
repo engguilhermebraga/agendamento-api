@@ -83,7 +83,7 @@ public class AgendamentoService {
         LocalDateTime dataHora = Objects.requireNonNull(request.getDataHora(), "dataHora é obrigatória");
         LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
         validarNaoPassado(dataHora);
-        validarExpediente(dataHora, dataHoraFim);
+        validarExpediente(profissional, dataHora, dataHoraFim);
 
         // Verifica conflito de horário para o profissional
         List<Agendamento> conflitos = agendamentoRepository.findConflitosHorario(
@@ -179,7 +179,7 @@ public class AgendamentoService {
             if (!dataHora.equals(agendamento.getDataHora())) {
                 validarNaoPassado(dataHora);
             }
-            validarExpediente(dataHora, dataHoraFim);
+            validarExpediente(profissional, dataHora, dataHoraFim);
 
             // Verifica conflito ignorando o próprio agendamento
             List<Agendamento> conflitos = agendamentoRepository.findConflitosHorarioExcluindoId(
@@ -302,8 +302,9 @@ public class AgendamentoService {
             return List.of();
         }
 
-        LocalTime inicio = horarioFuncionamento.getInicio();
-        LocalTime fim = horarioFuncionamento.getFim();
+        // Expediente do profissional, quando ele tem um; senão, o geral
+        LocalTime inicio = inicioExpediente(profissional);
+        LocalTime fim = fimExpediente(profissional);
         int duracaoMinutos = servico.getDuracaoMinutos();
 
         // Busca agendamentos ativos do profissional nesse dia
@@ -415,7 +416,7 @@ public class AgendamentoService {
 
         LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
         validarNaoPassado(dataHora);
-        validarExpediente(dataHora, dataHoraFim);
+        validarExpediente(profissional, dataHora, dataHoraFim);
 
         List<Agendamento> conflitos = agendamentoRepository.findConflitosHorario(
                 profissional.getId(), dataHora, dataHoraFim, STATUS_ATIVOS);
@@ -455,14 +456,26 @@ public class AgendamentoService {
      * A clínica precisa abrir no dia (dia da semana e feriados) e o atendimento inteiro
      * (início + duração do serviço) precisa caber no expediente do mesmo dia.
      */
-    private void validarExpediente(LocalDateTime inicio, LocalDateTime fim) {
+    private void validarExpediente(Profissional profissional, LocalDateTime inicio, LocalDateTime fim) {
         horarioFuncionamento.motivoFechado(inicio.toLocalDate()).ifPresent(motivo -> {
             throw new BusinessException("A clínica não abre neste dia (" + motivo + "). Escolha outra data.");
         });
-        if (!horarioFuncionamento.cabeNoExpediente(inicio, fim)) {
-            throw new BusinessException("O agendamento precisa começar e terminar dentro do horário de "
-                    + "funcionamento (" + horarioFuncionamento.descricaoExpediente() + ").");
+        LocalTime inicioExpediente = inicioExpediente(profissional);
+        LocalTime fimExpediente = fimExpediente(profissional);
+        if (!HorarioFuncionamento.cabeNoExpediente(inicio, fim, inicioExpediente, fimExpediente)) {
+            String de = profissional.getHorarioInicio() != null ? "atendimento do profissional" : "funcionamento";
+            throw new BusinessException("O agendamento precisa começar e terminar dentro do horário de " + de
+                    + " (" + HorarioFuncionamento.descricao(inicioExpediente, fimExpediente) + ").");
         }
+    }
+
+    /** Expediente próprio do profissional (os dois horários vêm juntos) ou o geral da clínica. */
+    private LocalTime inicioExpediente(Profissional profissional) {
+        return profissional.getHorarioInicio() != null ? profissional.getHorarioInicio() : horarioFuncionamento.getInicio();
+    }
+
+    private LocalTime fimExpediente(Profissional profissional) {
+        return profissional.getHorarioFim() != null ? profissional.getHorarioFim() : horarioFuncionamento.getFim();
     }
 
     /**

@@ -1,6 +1,10 @@
 package com.guilhermebraga.agendamento_api.dto.request;
 
 import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalTime;
 import lombok.*;
 
 /**
@@ -31,4 +35,18 @@ public class ProfissionalRequest {
     @NotBlank(message = "O telefone é obrigatório.")
     @Size(min = 10, max = 20, message = "O telefone deve ter entre 10 e 20 caracteres.")
     private String telefone;
+
+    /** Expediente próprio (opcional, "HH:mm"): os dois juntos ou nenhum; sem eles vale o geral. */
+    @JsonFormat(pattern = "HH:mm")
+    @DateTimeFormat(pattern = "HH:mm")
+    private LocalTime horarioInicio;
+
+    @JsonFormat(pattern = "HH:mm")
+    @DateTimeFormat(pattern = "HH:mm")
+    private LocalTime horarioFim;
+
+    /** Profissional sem expediente próprio (segue o horário geral da clínica). */
+    public ProfissionalRequest(String nome, String especialidade, String email, String telefone) {
+        this(nome, especialidade, email, telefone, null, null);
+    }
 }
