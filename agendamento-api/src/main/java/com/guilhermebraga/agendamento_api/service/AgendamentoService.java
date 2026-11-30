@@ -10,6 +10,7 @@ import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.repository.ClienteRepository;
 import com.guilhermebraga.agendamento_api.repository.ProfissionalRepository;
 import com.guilhermebraga.agendamento_api.repository.ServicoRepository;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -28,7 +30,8 @@ import java.util.Objects;
  * <p>
  * Regras implementadas:
  * 1. Cliente, Profissional e Serviço devem existir no sistema
- * 2. A data/hora deve ser futura
+ * 2. A data/hora deve ser futura e o atendimento deve começar e terminar dentro do horário
+ *    de funcionamento ({@code agendamento.horario.inicio}/{@code fim}), valendo para API, painel e portal
  * 3. Não pode haver conflito de horário para o mesmo profissional
  * 4. Agendamentos CONCLUIDOS não podem ser alterados
  * 5. O status só pode seguir o fluxo permitido
@@ -49,11 +52,24 @@ public class AgendamentoService {
     @Value("${agendamento.cancelamento.antecedencia-horas:2}")
     private int antecedenciaCancelamentoHoras;
 
+    /** Horário de funcionamento. Os valores iniciais valem quando não há Spring (testes unitários). */
     @Value("${agendamento.horario.inicio:08:00}")
-    private String horarioInicio;
+    private LocalTime horarioInicio = LocalTime.of(8, 0);
 
     @Value("${agendamento.horario.fim:18:00}")
-    private String horarioFim;
+    private LocalTime horarioFim = LocalTime.of(18, 0);
+
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+
+    /** Falha ao iniciar se o expediente configurado não fizer sentido (ex.: início 18:00 e fim 08:00). */
+    @PostConstruct
+    void validarExpedienteConfigurado() {
+        if (!horarioInicio.isBefore(horarioFim)) {
+            throw new IllegalStateException(
+                "agendamento.horario.inicio (" + horarioInicio.format(HORA) + ") precisa ser anterior a "
+                + "agendamento.horario.fim (" + horarioFim.format(HORA) + ").");
+        }
+    }
 
     // Status ativos — únicos que bloqueiam horário e geram conflito
     private static final List<StatusAgendamento> STATUS_ATIVOS =
@@ -83,6 +99,8 @@ public class AgendamentoService {
         // Calcula o horário de término com base na duração do serviço
         LocalDateTime dataHora = Objects.requireNonNull(request.getDataHora(), "dataHora é obrigatória");
         LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
+        validarNaoPassado(dataHora);
+        validarExpediente(dataHora, dataHoraFim);
 
         // Verifica conflito de horário para o profissional
         List<Agendamento> conflitos = agendamentoRepository.findConflitosHorario(
@@ -174,6 +192,11 @@ public class AgendamentoService {
             // Calcula o novo horário de término
             LocalDateTime dataHora = Objects.requireNonNull(request.getDataHora(), "dataHora é obrigatória");
             LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
+            // Passado só se a data mudou: editar outros dados de um agendamento antigo continua possível
+            if (!dataHora.equals(agendamento.getDataHora())) {
+                validarNaoPassado(dataHora);
+            }
+            validarExpediente(dataHora, dataHoraFim);
 
             // Verifica conflito ignorando o próprio agendamento
             List<Agendamento> conflitos = agendamentoRepository.findConflitosHorarioExcluindoId(
@@ -291,8 +314,8 @@ public class AgendamentoService {
         Servico servico = servicoRepository.findById(servicoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Serviço", servicoId));
 
-        LocalTime inicio = LocalTime.parse(horarioInicio);
-        LocalTime fim = LocalTime.parse(horarioFim);
+        LocalTime inicio = horarioInicio;
+        LocalTime fim = horarioFim;
         int duracaoMinutos = servico.getDuracaoMinutos();
 
         // Busca agendamentos ativos do profissional nesse dia
@@ -403,6 +426,8 @@ public class AgendamentoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Serviço", servicoId));
 
         LocalDateTime dataHoraFim = dataHora.plusMinutes(servico.getDuracaoMinutos());
+        validarNaoPassado(dataHora);
+        validarExpediente(dataHora, dataHoraFim);
 
         List<Agendamento> conflitos = agendamentoRepository.findConflitosHorario(
                 profissional.getId(), dataHora, dataHoraFim, STATUS_ATIVOS);
@@ -430,6 +455,24 @@ public class AgendamentoService {
     // ----------------------------------------------------------------
     // MÉTODOS AUXILIARES
     // ----------------------------------------------------------------
+
+    /** Recusa data/hora no passado (a API já barra com @Future; painel e portal passam por aqui). */
+    private void validarNaoPassado(LocalDateTime dataHora) {
+        if (dataHora.isBefore(LocalDateTime.now())) {
+            throw new BusinessException("Não é possível agendar para uma data ou horário no passado.");
+        }
+    }
+
+    /** O atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia. */
+    private void validarExpediente(LocalDateTime inicio, LocalDateTime fim) {
+        boolean dentro = inicio.toLocalDate().equals(fim.toLocalDate())
+                && !inicio.toLocalTime().isBefore(horarioInicio)
+                && !fim.toLocalTime().isAfter(horarioFim);
+        if (!dentro) {
+            throw new BusinessException("O agendamento precisa começar e terminar dentro do horário de "
+                    + "funcionamento (" + horarioInicio.format(HORA) + " às " + horarioFim.format(HORA) + ").");
+        }
+    }
 
     /**
      * Busca o agendamento ou lança ResourceNotFoundException.

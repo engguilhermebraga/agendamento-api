@@ -36,7 +36,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 
 ### Painel Administrativo (`/dashboard`)
 - Cadastro, edição e remoção de **clientes**, **profissionais** e **serviços**
-- Criação e gestão de **agendamentos** com validação de conflito de horário
+- Criação e gestão de **agendamentos** com validação de conflito de horário, horário de funcionamento e data passada
 - Transição de status: `AGENDADO → CONFIRMADO → CONCLUIDO` (ou `CANCELADO`)
 - Busca e filtragem em todas as listagens
 - Dashboard com métricas em tempo real (totais, agendamentos do dia, gráficos)
@@ -125,6 +125,8 @@ com.guilhermebraga.agendamento_api/
 ```
 
 > A verificação de conflito de horário usa JPQL com algoritmo de overlap de intervalos (`dataHoraFim` calculado e persistido). Apenas agendamentos `AGENDADO` ou `CONFIRMADO` bloqueiam o horário.
+
+> **Horário de funcionamento:** o atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia, por padrão das 08:00 às 18:00 (`AGENDAMENTO_HORARIO_INICIO` e `AGENDAMENTO_HORARIO_FIM`, ou `agendamento.horario.inicio`/`fim`). Também não se agenda no passado. A regra fica no serviço e vale igual para a API, o painel e o portal; a aplicação não sobe se o início não for anterior ao fim.
 
 ---
 
@@ -288,7 +290,7 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 | `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
 | `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe) |
 | `404` | Recurso não encontrado |
-| `409` | Regra de negócio (conflito de horário, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
+| `409` | Regra de negócio (conflito de horário, fora do horário de funcionamento, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
 | `415` | `Content-Type` diferente de `application/json` |
 | `500` | Erro inesperado. A resposta traz só uma mensagem genérica e um código `referencia`; a exceção completa fica no log com o mesmo código |
 
@@ -306,7 +308,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**216 testes** distribuídos em 5 camadas:
+**233 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
