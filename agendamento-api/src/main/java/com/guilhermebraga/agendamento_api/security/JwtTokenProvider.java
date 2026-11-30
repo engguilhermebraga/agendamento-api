@@ -15,6 +15,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Date;
+import java.util.Optional;
 
 /**
  * Gera e valida os tokens JWT (HS512) da API REST.
@@ -99,6 +100,18 @@ public class JwtTokenProvider {
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
+        }
+    }
+
+    /**
+     * Valida o token e devolve o usuário numa leitura só. Vazio se o token for inválido ou
+     * expirado (validar e depois ler em duas chamadas deixaria o token expirar no meio).
+     */
+    public Optional<String> usuarioSeValido(String token) {
+        try {
+            return Optional.ofNullable(parseClaims(token).getSubject());
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
         }
     }
 

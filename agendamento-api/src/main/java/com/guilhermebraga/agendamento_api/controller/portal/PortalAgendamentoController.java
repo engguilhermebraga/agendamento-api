@@ -5,6 +5,7 @@ import com.guilhermebraga.agendamento_api.dto.response.ProfissionalResponse;
 import com.guilhermebraga.agendamento_api.dto.response.ServicoResponse;
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
@@ -188,6 +189,12 @@ public class PortalAgendamentoController {
         } catch (BusinessException e) {
             redirect.addFlashAttribute("mensagemErro", e.getMessage());
             return "redirect:/portal/agendar/horario";
+        } catch (ResourceNotFoundException e) {
+            // Serviço ou profissional removido enquanto o cliente escolhia: recomeça o fluxo
+            sessionStatus.setComplete();
+            redirect.addFlashAttribute("mensagemErro",
+                    "O serviço ou o profissional escolhido não está mais disponível. Escolha de novo.");
+            return "redirect:/portal/agendar/servico";
         }
     }
 

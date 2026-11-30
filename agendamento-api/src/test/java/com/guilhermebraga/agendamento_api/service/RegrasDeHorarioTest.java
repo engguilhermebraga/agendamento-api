@@ -81,6 +81,7 @@ class RegrasDeHorarioTest {
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
         when(profissionalRepository.findById(1L)).thenReturn(Optional.of(profissional));
+        when(profissionalRepository.findByIdComBloqueio(1L)).thenReturn(Optional.of(profissional));
         when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
         when(agendamentoRepository.findById(9L)).thenReturn(Optional.of(existente));
         when(agendamentoRepository.findConflitosHorario(anyLong(), any(), any(), anyList())).thenReturn(List.of());

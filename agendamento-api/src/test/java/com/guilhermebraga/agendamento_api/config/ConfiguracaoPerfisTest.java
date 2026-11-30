@@ -111,4 +111,12 @@ class ConfiguracaoPerfisTest {
         }
         assertThat(encontrados).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("Docker: a JVM roda no fuso da clínica (sem isso o container fica em UTC e as regras de horário erram)")
+    void dockerComFusoDaClinica() throws IOException {
+        Path modulo = Path.of(System.getProperty("basedir", "."));
+        assertThat(Files.readString(modulo.resolve("Dockerfile"))).contains("ENV TZ=America/Sao_Paulo");
+        assertThat(Files.readString(modulo.resolve("../docker-compose.yml"))).contains("TZ: ${TZ:-America/Sao_Paulo}");
+    }
 }

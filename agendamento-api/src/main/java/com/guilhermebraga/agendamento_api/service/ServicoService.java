@@ -5,6 +5,7 @@ import com.guilhermebraga.agendamento_api.dto.response.ServicoResponse;
 import com.guilhermebraga.agendamento_api.entity.Servico;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
+import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.mapper.ServicoMapper;
 import com.guilhermebraga.agendamento_api.repository.ServicoRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import java.util.List;
 public class ServicoService {
 
     private final ServicoRepository servicoRepository;
+    private final AgendamentoRepository agendamentoRepository;
     private final ServicoMapper servicoMapper;
 
     /**
@@ -96,6 +98,11 @@ public class ServicoService {
     public void deletar(Long id) {
         log.info("Deletando serviço: id={}", id);
         buscarOuLancarExcecao(id);
+        // O histórico de agendamentos (inclusive cancelados e concluídos) aponta para o registro
+        if (agendamentoRepository.existsByServicoId(id)) {
+            throw new BusinessException("Não é possível excluir este serviço: ele tem agendamentos no histórico "
+                    + "(inclusive cancelados ou concluídos).");
+        }
         servicoRepository.deleteById(id);
         log.info("Serviço deletado: id={}", id);
     }

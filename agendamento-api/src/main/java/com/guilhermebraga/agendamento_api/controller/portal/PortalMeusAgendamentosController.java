@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +45,7 @@ public class PortalMeusAgendamentosController {
         try {
             agendamentoService.cancelarPeloCliente(id, cliente.getId());
             redirect.addFlashAttribute("mensagemSucesso", "Agendamento cancelado com sucesso.");
-        } catch (BusinessException e) {
+        } catch (BusinessException | ResourceNotFoundException e) {
             redirect.addFlashAttribute("mensagemErro", e.getMessage());
         }
 

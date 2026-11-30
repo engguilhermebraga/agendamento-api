@@ -28,5 +28,9 @@ USER app
 
 # Sem perfil explícito a aplicação já usa prod; as credenciais vêm do ambiente (veja .env.example)
 ENV SPRING_PROFILES_ACTIVE=prod
+# Fuso das regras de horário ("no passado", horários de hoje, antecedência do cancelamento):
+# os horários são gravados na hora local da clínica, então a JVM precisa rodar nesse fuso
+# (sem isto o container fica em UTC, 3 horas à frente de Brasília). Mude com a variável TZ.
+ENV TZ=America/Sao_Paulo
 EXPOSE 8081
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

@@ -6,7 +6,10 @@ import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
+import com.guilhermebraga.agendamento_api.dto.request.ClienteRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -16,6 +19,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Controller do portal — home, identificação e cadastro do cliente.
@@ -31,6 +37,10 @@ public class PortalHomeController {
     private final ServicoService servicoService;
     private final ProfissionalService profissionalService;
     private final AgendamentoService agendamentoService;
+    private final Validator validator;
+
+    /** Nome do atributo de sessão do fluxo de agendamento (@SessionAttributes do PortalAgendamentoController). */
+    static final String AGENDAMENTO_EM_ANDAMENTO = "novoAgendamento";
 
     /**
      * Página inicial do portal.
@@ -89,6 +99,7 @@ public class PortalHomeController {
         }
         // Novo id de sessão ao autenticar: evita fixação de sessão
         request.changeSessionId();
+        session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO); // nada do cliente anterior neste navegador
         session.setAttribute("clienteLogado", cliente);
         redirect.addFlashAttribute("mensagemSucesso", "Bem-vindo(a), " + cliente.getNome() + "!");
         return "redirect:/portal";
@@ -124,9 +135,21 @@ public class PortalHomeController {
             model.addAttribute("mensagemErro", "As senhas não conferem.");
             return "portal/cadastro";
         }
+        // Mesmas regras do cadastro pela API e pelo painel (ClienteRequest): CPF com 11 dígitos,
+        // e-mail válido, tamanhos máximos das colunas
+        ClienteRequest dados = ClienteRequest.builder()
+                .nome(nome.trim()).email(email.trim()).telefone(telefone.trim()).cpf(cpf.trim()).build();
+        Set<ConstraintViolation<ClienteRequest>> erros = validator.validate(dados);
+        if (!erros.isEmpty()) {
+            model.addAttribute("mensagemErro", erros.stream().map(ConstraintViolation::getMessage)
+                    .sorted().collect(Collectors.joining(" ")));
+            return "portal/cadastro";
+        }
         try {
-            Cliente cliente = clienteService.criarPeloPortal(nome, email, telefone, cpf, senha);
+            Cliente cliente = clienteService.criarPeloPortal(dados.getNome(), dados.getEmail(),
+                    dados.getTelefone(), dados.getCpf(), senha);
             request.changeSessionId();
+            session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO);
             session.setAttribute("clienteLogado", cliente);
             redirect.addFlashAttribute("mensagemSucesso", "Cadastro realizado com sucesso! Bem-vindo(a), " + cliente.getNome() + "!");
             return "redirect:/portal";
@@ -143,6 +166,9 @@ public class PortalHomeController {
     @PostMapping("/logout")
     public String logout(HttpServletRequest request, HttpSession session) {
         session.removeAttribute("clienteLogado");
+        // O agendamento pela metade (@SessionAttributes do fluxo) também sai: o próximo cliente
+        // no mesmo navegador não pode ver nem confirmar as escolhas deste
+        session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO);
         request.changeSessionId();
         return "redirect:/portal";
     }

@@ -29,9 +29,15 @@ public class AgendamentoRequest {
     private Long servicoId;
 
     @NotNull(message = "A data e hora são obrigatórias.")
-    @Future(message = "O agendamento deve ser para uma data futura.")
+    // Só na criação: na edição, o serviço checa o passado apenas se a data mudar (dá para trocar o
+    // cliente de um agendamento antigo sem mexer na data)
+    @Future(groups = NaCriacao.class, message = "O agendamento deve ser para uma data futura.")
     private LocalDateTime dataHora;
 
     // Status é opcional na criação — padrão AGENDADO definido no @PrePersist
     private StatusAgendamento status;
+
+    /** Grupo de validação usado só no POST (criação). */
+    public interface NaCriacao {
+    }
 }

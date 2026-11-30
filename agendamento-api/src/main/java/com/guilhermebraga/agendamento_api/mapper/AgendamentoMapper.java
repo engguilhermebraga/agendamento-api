@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.mapper;
 
 import com.guilhermebraga.agendamento_api.dto.request.AgendamentoRequest;
 import com.guilhermebraga.agendamento_api.dto.response.AgendamentoResponse;
+import com.guilhermebraga.agendamento_api.entity.StatusAgendamento;
 import com.guilhermebraga.agendamento_api.entity.Agendamento;
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.entity.Profissional;
@@ -36,7 +37,8 @@ public class AgendamentoMapper {
                 // Calcula e persiste o horário de término
                 .dataHoraFim(request.getDataHora()
                         .plusMinutes(servico.getDuracaoMinutos()))
-                .status(request.getStatus())
+                // Todo agendamento nasce AGENDADO; os outros status vêm pelo fluxo de transições
+                .status(StatusAgendamento.AGENDADO)
                 .build();
     }
 

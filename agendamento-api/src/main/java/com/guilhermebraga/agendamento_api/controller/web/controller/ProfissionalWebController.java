@@ -2,13 +2,17 @@ package com.guilhermebraga.agendamento_api.controller.web.controller;
 
 import com.guilhermebraga.agendamento_api.dto.request.ProfissionalRequest;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
+@Slf4j
 @RequestMapping("/web/profissionais")
 @RequiredArgsConstructor
 public class ProfissionalWebController {
@@ -30,13 +34,10 @@ public class ProfissionalWebController {
     }
 
     @PostMapping
-    public String criar(@ModelAttribute ProfissionalRequest request, RedirectAttributes redirectAttributes) {
-        try {
-            profissionalService.criar(request);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Profissional cadastrado com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+    public String criar(@Valid @ModelAttribute ProfissionalRequest request, BindingResult validacao,
+                        RedirectAttributes redirectAttributes) {
+        AcaoDoPainel.executar(validacao, redirectAttributes, "Profissional cadastrado com sucesso!", log,
+                () -> profissionalService.criar(request));
         return "redirect:/web/profissionais";
     }
 
@@ -58,25 +59,17 @@ public class ProfissionalWebController {
     }
 
     @PostMapping("/{id}")
-    public String atualizar(@PathVariable Long id, @ModelAttribute ProfissionalRequest request,
-                            RedirectAttributes redirectAttributes) {
-        try {
-            profissionalService.atualizar(id, request);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Profissional atualizado com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+    public String atualizar(@PathVariable Long id, @Valid @ModelAttribute ProfissionalRequest request,
+                            BindingResult validacao, RedirectAttributes redirectAttributes) {
+        AcaoDoPainel.executar(validacao, redirectAttributes, "Profissional atualizado com sucesso!", log,
+                () -> profissionalService.atualizar(id, request));
         return "redirect:/web/profissionais";
     }
 
     @PostMapping("/{id}/deletar")
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            profissionalService.deletar(id);
-            redirectAttributes.addFlashAttribute("mensagemSucesso", "Profissional removido com sucesso!");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
-        }
+        AcaoDoPainel.executar(null, redirectAttributes, "Profissional removido com sucesso!", log,
+                () -> profissionalService.deletar(id));
         return "redirect:/web/profissionais";
     }
 }

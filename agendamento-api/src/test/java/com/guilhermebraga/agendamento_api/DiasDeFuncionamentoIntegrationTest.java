@@ -57,7 +57,9 @@ class DiasDeFuncionamentoIntegrationTest {
     @DynamicPropertySource
     static void diasFechados(DynamicPropertyRegistry registry) {
         registry.add("agendamento.horario.dias", () -> "MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY");
-        registry.add("agendamento.horario.feriados", () -> "12-25," + FERIADO);
+        // Só o feriado avulso: um fixo (ex.: 12-25) poderia cair na SEGUNDA usada como dia aberto
+        // (feriado fixo é coberto em HorarioFuncionamentoPropriedadesTest)
+        registry.add("agendamento.horario.feriados", FERIADO::toString);
     }
 
     @Autowired private WebApplicationContext context;
