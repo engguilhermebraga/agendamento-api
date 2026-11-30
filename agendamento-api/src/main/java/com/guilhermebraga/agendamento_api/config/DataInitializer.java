@@ -18,7 +18,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 /**
  * Inicializador de dados de demonstração.
@@ -42,6 +44,7 @@ public class DataInitializer implements CommandLineRunner {
     private final ProfissionalService profissionalService;
     private final ServicoService servicoService;
     private final AgendamentoService agendamentoService;
+    private final HorarioFuncionamento horarioFuncionamento;
 
     @Override
     public void run(String... args) {
@@ -125,9 +128,13 @@ public class DataInitializer implements CommandLineRunner {
             log.info(" [OK] {} serviços cadastrados.", 4);
 
             // ---- AGENDAMENTOS ----
+            // Datas dos exemplos só em dias em que a clínica abre (dias da semana e feriados configurados)
+            LocalDate dia1 = horarioFuncionamento.proximoDiaAberto(LocalDate.now().plusDays(1));
+            LocalDate dia2 = horarioFuncionamento.proximoDiaAberto(dia1.plusDays(1));
+            LocalDate dia3 = horarioFuncionamento.proximoDiaAberto(dia2.plusDays(1));
+
             // Agendamento 1 — futuro, status AGENDADO (padrão)
-            LocalDateTime amanha10h = LocalDateTime.now().plusDays(1)
-                    .withHour(10).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime amanha10h = noExpediente(dia1, 10);
 
             agendamentoService.criar(AgendamentoRequest.builder()
                     .clienteId(c1.getId())
@@ -137,8 +144,7 @@ public class DataInitializer implements CommandLineRunner {
                     .build());
 
             // Agendamento 2 — futuro, será confirmado
-            LocalDateTime amanha14h = LocalDateTime.now().plusDays(1)
-                    .withHour(14).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime amanha14h = noExpediente(dia1, 14);
 
             var ag2 = agendamentoService.criar(AgendamentoRequest.builder()
                     .clienteId(c2.getId())
@@ -151,8 +157,7 @@ public class DataInitializer implements CommandLineRunner {
             agendamentoService.atualizarStatus(ag2.getId(), StatusAgendamento.CONFIRMADO);
 
             // Agendamento 3 — dois dias no futuro
-            LocalDateTime doisDias9h = LocalDateTime.now().plusDays(2)
-                    .withHour(9).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime doisDias9h = noExpediente(dia2, 9);
 
             agendamentoService.criar(AgendamentoRequest.builder()
                     .clienteId(c3.getId())
@@ -162,8 +167,7 @@ public class DataInitializer implements CommandLineRunner {
                     .build());
 
             // Agendamento 4 — três dias no futuro com massagem
-            LocalDateTime tresDias11h = LocalDateTime.now().plusDays(3)
-                    .withHour(11).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime tresDias11h = noExpediente(dia3, 11);
 
             agendamentoService.criar(AgendamentoRequest.builder()
                     .clienteId(c1.getId())
@@ -185,5 +189,19 @@ public class DataInitializer implements CommandLineRunner {
         log.info(" Swagger UI:     http://localhost:8081/swagger-ui.html");
         log.info(" H2 Console:     http://localhost:8081/h2-console");
         log.info("=================================================");
+    }
+
+    /**
+     * Horário de exemplo trazido para dentro do expediente configurado, com espaço para o
+     * serviço mais longo dos exemplos (60 min). Ex.: com expediente 13:00–19:00, "10h" vira 13:00.
+     */
+    private LocalDateTime noExpediente(LocalDate dia, int hora) {
+        LocalTime desejado = LocalTime.of(hora, 0);
+        LocalTime ultimoInicio = horarioFuncionamento.getFim().minusMinutes(60);
+        LocalTime ajustado = desejado.isAfter(ultimoInicio) ? ultimoInicio : desejado;
+        if (ajustado.isBefore(horarioFuncionamento.getInicio())) {
+            ajustado = horarioFuncionamento.getInicio();
+        }
+        return dia.atTime(ajustado);
     }
 }

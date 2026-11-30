@@ -130,7 +130,13 @@ com.guilhermebraga.agendamento_api/
 
 > A verificação de conflito de horário usa JPQL com algoritmo de overlap de intervalos (`dataHoraFim` calculado e persistido). Apenas agendamentos `AGENDADO` ou `CONFIRMADO` bloqueiam o horário.
 
-> **Horário de funcionamento:** o atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia, por padrão das 08:00 às 18:00 (`AGENDAMENTO_HORARIO_INICIO` e `AGENDAMENTO_HORARIO_FIM`, ou `agendamento.horario.inicio`/`fim`). Também não se agenda no passado. A regra fica no serviço e vale igual para a API, o painel e o portal; a aplicação não sobe se o início não for anterior ao fim.
+> **Horário de funcionamento:** o atendimento inteiro (início + duração do serviço) precisa caber no expediente do mesmo dia, num dia em que a clínica abre. Também não se agenda no passado. A regra fica no serviço e vale igual para a API (409), o painel e o portal (que nem oferece horários em dia fechado). Configuração inválida impede a aplicação de subir, com mensagem dizendo o que corrigir.
+>
+> | Variável | Padrão | Exemplo |
+> |---|---|---|
+> | `AGENDAMENTO_HORARIO_INICIO` / `AGENDAMENTO_HORARIO_FIM` | `08:00` / `18:00` | `09:00` / `17:30` |
+> | `AGENDAMENTO_HORARIO_DIAS` | todos os dias | `MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY` (nomes em inglês) |
+> | `AGENDAMENTO_HORARIO_FERIADOS` | nenhum | `01-01,04-21,05-01,09-07,10-12,11-02,11-15,11-20,12-25,2027-02-09` (`MM-dd` repete todo ano; `yyyy-MM-dd` vale só naquela data, útil para feriados móveis como o Carnaval) |
 
 ---
 
@@ -312,7 +318,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**236 testes** distribuídos em 5 camadas:
+**244 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
