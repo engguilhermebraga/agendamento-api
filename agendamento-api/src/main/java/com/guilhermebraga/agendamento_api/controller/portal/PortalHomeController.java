@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.security.LimiteDeLogin;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
@@ -15,7 +16,6 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -95,9 +95,8 @@ public class PortalHomeController {
      * Retry-After em segundos.
      */
     static String muitasTentativas(Duration espera, String view, HttpServletResponse response, Model model) {
-        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-        response.setHeader("Retry-After", String.valueOf(Math.max(1, espera.toSeconds())));
-        model.addAttribute("mensagemErro", LimitesDoPortal.mensagem(espera));
+        LimiteDeLogin.marcarMuitasTentativas(response, espera);
+        model.addAttribute("mensagemErro", LimiteDeLogin.mensagem(espera));
         return view;
     }
 

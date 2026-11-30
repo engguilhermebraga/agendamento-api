@@ -69,6 +69,10 @@
         <p>Acesso restrito — equipe interna</p>
     </div>
 
+    <div class="alert alert-danger" th:if="${mensagemBloqueio}">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span th:text="${mensagemBloqueio}"></span>
+    </div>
     <div class="alert alert-danger" th:if="${param.error}">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <span>Usuário ou senha incorretos.</span>

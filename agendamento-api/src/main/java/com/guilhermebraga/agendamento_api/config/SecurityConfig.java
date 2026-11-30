@@ -1,6 +1,8 @@
 package com.guilhermebraga.agendamento_api.config;
 
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
+import com.guilhermebraga.agendamento_api.security.LimiteLoginPainelFilter;
+import com.guilhermebraga.agendamento_api.security.LimitesDoPainel;
 import com.guilhermebraga.agendamento_api.security.UsuariosIniciais;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
@@ -54,7 +56,8 @@ import java.util.List;
  *
  * <h2>2. Painel e portal (todo o resto) — {@link #webFilterChain}</h2>
  * <ul>
- *   <li>Sessão com form login ({@code /web/login}) para o painel ({@code /dashboard/**}, {@code /web/**}).</li>
+ *   <li>Sessão com form login ({@code /web/login}) para o painel ({@code /dashboard/**}, {@code /web/**}),
+ *       com limite de tentativas ({@link LimiteLoginPainelFilter}).</li>
  *   <li>CSRF ligado: os formulários Thymeleaf com {@code th:action} recebem o campo
  *       {@code _csrf} automaticamente; POST sem o token → 403.</li>
  *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
@@ -70,6 +73,7 @@ public class SecurityConfig {
 
     /** Mesmo critério do {@code H2ConsoleConfig}: perfil dev e spring.h2.console.enabled=true. */
     private static final Profiles PERFIL_H2_CONSOLE = Profiles.of("dev");
+    private static final String URL_LOGIN_PAINEL = "/web/login";
 
     static boolean consoleH2Ativo(Environment environment) {
         return environment.acceptsProfiles(PERFIL_H2_CONSOLE)
@@ -105,7 +109,8 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain webFilterChain(HttpSecurity http, Environment environment) throws Exception {
+    public SecurityFilterChain webFilterChain(HttpSecurity http, Environment environment,
+                                              LimitesDoPainel limitesDoPainel) throws Exception {
         boolean h2Console = consoleH2Ativo(environment);
 
         http
@@ -142,9 +147,12 @@ public class SecurityConfig {
 
                 auth.anyRequest().authenticated();
             })
+            // Limite de senhas erradas: depois do CSRF, antes de conferir a senha
+            .addFilterBefore(new LimiteLoginPainelFilter(limitesDoPainel, URL_LOGIN_PAINEL),
+                UsernamePasswordAuthenticationFilter.class)
             .formLogin(form -> form
-                .loginPage("/web/login")
-                .defaultSuccessUrl("/dashboard", true)
+                .loginPage(URL_LOGIN_PAINEL)
+                .successHandler(LimiteLoginPainelFilter.aoEntrar(limitesDoPainel, "/dashboard"))
                 .permitAll())
             .logout(logout -> logout
                 .logoutUrl("/web/logout")

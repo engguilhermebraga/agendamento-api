@@ -132,7 +132,7 @@ class LimiteDeTentativasIntegrationTest {
         login("10.1.2.50", "limite.email@teste.com", SENHA, sessao).andExpect(redirectedUrl("/portal"));
         assertThat(sessao.getAttribute("clienteLogado")).isNotNull();
 
-        assertThat(saida.getAll()).contains("login por e-mail").doesNotContain("limite.email@teste.com");
+        assertThat(saida.getAll()).contains("login do portal por e-mail").doesNotContain("limite.email@teste.com");
     }
 
     private ResultActions cadastro(String endereco, String email, String cpf, String senha) throws Exception {
