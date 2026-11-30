@@ -72,9 +72,22 @@ class ConfiguracaoPerfisTest {
         assertThat(prod.getProperty("spring.datasource.username")).isEqualTo("${DB_USER}");
         assertThat(prod.getProperty("spring.datasource.password")).isEqualTo("${DB_PASSWORD}");
         assertThat(prod.getProperty("spring.h2.console.enabled")).isEqualTo("false");
-        // Nunca create/create-drop em produção (apagaria os dados)
-        assertThat(prod.getProperty("spring.jpa.hibernate.ddl-auto")).isIn("${JPA_DDL_AUTO:update}", "validate");
         assertThat(prod).doesNotContainKey("spring.profiles.active");
+    }
+
+    @Test
+    @DisplayName("esquema só pelo Flyway: Hibernate apenas valida, em todos os perfis")
+    void esquemaSoPeloFlyway() throws IOException {
+        assertThat(carregar("application.properties").getProperty("spring.jpa.hibernate.ddl-auto"))
+                .isEqualTo("validate");
+        // Nenhum perfil volta a deixar o Hibernate criar ou alterar tabelas
+        assertThat(carregar("application-dev.properties")).doesNotContainKey("spring.jpa.hibernate.ddl-auto");
+        Properties prod = carregar("application-prod.properties");
+        assertThat(prod).doesNotContainKey("spring.jpa.hibernate.ddl-auto");
+        // Banco já criado pelo Hibernate (antes do Flyway) é marcado como V1, sem recriar tabelas
+        assertThat(prod.getProperty("spring.flyway.baseline-on-migrate")).isEqualTo("true");
+        assertThat(prod.getProperty("spring.flyway.baseline-version")).isEqualTo("1");
+        assertThat(RESOURCES.resolve("db/migration/V1__esquema_inicial.sql")).exists();
     }
 
     @Test

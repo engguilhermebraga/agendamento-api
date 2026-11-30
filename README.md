@@ -22,6 +22,7 @@ Aplicação web full-stack para gestão de agendamentos de serviços, composta p
 - [Testes](#testes)
 - [Qualidade de Código](#qualidade-de-código)
 - [Configuração para Produção (MySQL)](#configuração-para-produção-mysql)
+- [Banco de Dados e Migrações](#banco-de-dados-e-migrações)
 - [Licença](#licença)
 
 ---
@@ -71,6 +72,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | SpringDoc OpenAPI | 2.8.6 | Documentação automática (Swagger UI) |
 | H2 Database | — | Banco em memória (dev/testes) |
 | MySQL Connector | — | Driver para banco persistente (produção) |
+| Flyway | — | Migrações versionadas do esquema do banco |
 | Lombok | — | Redução de boilerplate |
 | JUnit 5 + Mockito | — | Testes unitários e de integração |
 | Maven | 3.9.x | Build e dependências |
@@ -308,7 +310,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**233 testes** distribuídos em 5 camadas:
+**236 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -316,7 +318,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status e as 4 etapas de agendamento do portal |
-| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
+| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
 
 ---
 
@@ -350,7 +352,6 @@ java -jar target/agendamento-api-1.0.0.jar
 | `SPRING_PROFILES_ACTIVE` | Recomendada | `prod`. Sem nenhum perfil, o `prod` já é o padrão. |
 | `DB_URL` | Sim | JDBC do MySQL, ex.: `jdbc:mysql://host:3306/agendamento_db`. Sem ela, a aplicação não sobe (erro `'url' must start with "jdbc"`). |
 | `DB_USER` / `DB_PASSWORD` | Sim | Credenciais do banco. Sem elas, a aplicação falha ao conectar (`Access denied`). |
-| `JPA_DDL_AUTO` | Não | Padrão `update` (cria e ajusta as tabelas sem apagar dados). Passa a ser `validate` quando o projeto usar Flyway. |
 
 ### Variáveis de ambiente do JWT
 
@@ -382,6 +383,22 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 Gere uma senha forte com `openssl rand -base64 24`.
 
 > **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (24 h por padrão), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
+
+---
+
+## Banco de Dados e Migrações
+
+O esquema do banco é criado e alterado só pelo [Flyway](https://documentation.red-gate.com/flyway), com os arquivos SQL de `agendamento-api/src/main/resources/db/migration`. O Hibernate não cria nem altera tabelas: ele apenas confere, ao iniciar, se o banco bate com as entidades (`ddl-auto=validate`). Se não bater, a aplicação não sobe.
+
+- **Dev e testes:** H2 em memória no modo MySQL (`MODE=MySQL`), rodando as mesmas migrações da produção. Um esquema que diverge das entidades quebra os testes, e portanto o CI.
+- **Banco vazio:** na primeira inicialização, o Flyway roda todas as migrações e registra cada uma na tabela `flyway_schema_history`.
+- **Banco criado antes do Flyway** (pelo antigo `ddl-auto=update`): é marcado como versão 1 sem rodar a `V1__esquema_inicial.sql` (`spring.flyway.baseline-on-migrate`), e os dados ficam intactos. Daí em diante, só as migrações novas são aplicadas. O esquema que o Hibernate criava é igual ao da V1 (testado com MySQL 8.4). Se o banco foi alterado à mão e a validação recusar alguma coluna, compare-o com a `V1__esquema_inicial.sql` antes do deploy.
+
+### Como mudar o esquema
+
+1. Crie um arquivo novo com o próximo número, por exemplo `V2__expediente_profissional.sql`. Nunca edite uma migração que já rodou: o Flyway confere o checksum e a aplicação não sobe.
+2. Use SQL que funcione no MySQL 8 e no H2 em modo MySQL.
+3. Ajuste a entidade e rode `./mvnw test`: os testes aplicam a migração e validam o esquema.
 
 ---
 
