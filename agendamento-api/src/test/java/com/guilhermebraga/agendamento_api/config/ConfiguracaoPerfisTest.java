@@ -2,6 +2,10 @@ package com.guilhermebraga.agendamento_api.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.PropertiesPropertySource;
+import org.springframework.core.env.PropertySourcesPropertyResolver;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -14,6 +18,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.*;
@@ -110,6 +115,38 @@ class ConfiguracaoPerfisTest {
             }
         }
         assertThat(encontrados).isEqualTo(2);
+    }
+
+    /**
+     * Resolve {@code app.cors.allowed-origins} como o Spring faria: variáveis de ambiente para os
+     * placeholders e o arquivo do perfil por cima do {@code application.properties}.
+     */
+    private static String origensCors(Map<String, Object> variaveis, String arquivoDoPerfil) throws IOException {
+        MutablePropertySources fontes = new MutablePropertySources();
+        fontes.addLast(new MapPropertySource("variaveis", variaveis));
+        fontes.addLast(new PropertiesPropertySource("perfil", carregar(arquivoDoPerfil)));
+        fontes.addLast(new PropertiesPropertySource("base", carregar("application.properties")));
+        return new PropertySourcesPropertyResolver(fontes).getProperty("app.cors.allowed-origins");
+    }
+
+    @Test
+    @DisplayName("CORS: dev libera http://localhost:3000 por padrão; prod, sem CORS_ALLOWED_ORIGINS, nenhuma origem")
+    void corsPorPerfil() throws IOException {
+        assertThat(origensCors(Map.of(), "application-dev.properties")).isEqualTo("http://localhost:3000");
+        assertThat(origensCors(Map.of(), "application-prod.properties")).isEmpty();
+
+        // A variável troca a lista nos dois perfis
+        Map<String, Object> variaveis = Map.of("CORS_ALLOWED_ORIGINS", "https://app.exemplo.com.br,https://b.exemplo.com.br");
+        assertThat(origensCors(variaveis, "application-dev.properties"))
+                .isEqualTo("https://app.exemplo.com.br,https://b.exemplo.com.br");
+        assertThat(origensCors(variaveis, "application-prod.properties"))
+                .isEqualTo("https://app.exemplo.com.br,https://b.exemplo.com.br");
+
+        // Documentada no prod e repassada ao container pelo docker compose
+        assertThat(Files.readString(RESOURCES.resolve("application-prod.properties"))).contains("CORS_ALLOWED_ORIGINS");
+        Path modulo = Path.of(System.getProperty("basedir", "."));
+        assertThat(Files.readString(modulo.resolve("../docker-compose.yml")))
+                .contains("CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}");
     }
 
     @Test

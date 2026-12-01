@@ -53,7 +53,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
 
 ### API REST (`/api/v1/`)
-- Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`
+- Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`; sem o papel exigido → `403` (os dois no JSON de erro da API)
 - CRUD completo de todas as entidades
 - Respostas de erro padronizadas em JSON, sem detalhes internos (ver [Erros da API](#erros-da-api))
 - Controle de acesso por papel (`ROLE_USER`, `ROLE_ADMIN`)
@@ -180,7 +180,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 340, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -253,6 +253,8 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
 
+O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
+
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
 
 ---
@@ -308,7 +310,8 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 | Status | Quando |
 |---|---|
 | `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
-| `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe) |
+| `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe). Em qualquer rota protegida de `/api/**`, sem token ou com token inválido/expirado: sempre a mesma mensagem genérica, sem dizer qual foi o motivo nem repetir o token, com o cabeçalho `WWW-Authenticate: Bearer` |
+| `403` | Token válido sem o papel exigido (ex.: perfil `USER` fazendo `POST /api/v1/servicos`): "Acesso negado." |
 | `404` | Recurso não encontrado |
 | `409` | Regra de negócio (conflito de horário, fora do horário de funcionamento, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
 | `415` | `Content-Type` diferente de `application/json` |
@@ -316,9 +319,9 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 
 Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, stack trace).
 
-Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, respondidos pelo Spring:
-- `401` por falta de token ou token inválido: sem corpo;
-- `403` por token sem o papel exigido, `404` de rota inexistente e `405` de método não mapeado: formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
+Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login.
+
+Ficam fora desse formato o `404` de rota inexistente e o `405` de método não mapeado, respondidos pelo Spring no formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
 
 ---
 
@@ -328,7 +331,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**324 testes** distribuídos em 5 camadas:
+**340 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -336,7 +339,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status, as 4 etapas de agendamento do portal, a ativação de conta pelo link e o limite de tentativas |
-| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
+| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CORS da API, CSRF e as cadeias da API e do painel |
 
 ---
 
@@ -386,8 +389,10 @@ java -jar target/agendamento-api-1.0.0.jar
 | Variável | Obrigatória | Descrição |
 |---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Recomendada | `prod`. Sem nenhum perfil, o `prod` já é o padrão. |
-| `DB_URL` | Sim | JDBC do MySQL, ex.: `jdbc:mysql://host:3306/agendamento_db`. Sem ela, a aplicação não sobe (erro `'url' must start with "jdbc"`). |
-| `DB_USER` / `DB_PASSWORD` | Sim | Credenciais do banco. Sem elas, a aplicação falha ao conectar (`Access denied`). |
+| `DB_URL` | Sim | JDBC do MySQL, ex.: `jdbc:mysql://host:3306/agendamento_db`. Precisa começar com `jdbc:`. |
+| `DB_USER` / `DB_PASSWORD` | Sim | Credenciais do banco. |
+
+No perfil `prod`, as três são conferidas logo na inicialização, antes de qualquer conexão: se alguma estiver ausente ou vazia, ou se o `DB_URL` não começar com `jdbc:`, a aplicação não sobe e a mensagem diz exatamente o que corrigir (por exemplo, `variáveis de ambiente ausentes ou vazias: DB_USER, DB_PASSWORD`), sem mostrar nenhum valor. Nos perfis `dev` e `test` (H2) elas não são usadas.
 
 ### Variáveis de ambiente do JWT
 
@@ -417,6 +422,18 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 - Nos perfis `dev` e `test` (sem `prod` junto), quem não tiver as variáveis usa `admin/admin123` e `user/user123`, e a tela de login mostra essas credenciais. Os testes (`./mvnw test`) ignoram essas variáveis da máquina.
 
 Gere uma senha forte com `openssl rand -base64 24`.
+
+### CORS da API
+
+CORS é a regra do navegador que decide se um site em outro domínio (ex.: um front React em `https://app.suaclinica.com.br`) pode chamar a API. Vale só para a API (`/api/**`).
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `CORS_ALLOWED_ORIGINS` | Não | Origens liberadas, exatas (esquema + domínio + porta) e separadas por vírgula, ex.: `https://app.suaclinica.com.br,https://admin.suaclinica.com.br`. Propriedade `app.cors.allowed-origins`. |
+
+- No perfil `prod`, sem a variável, **nenhuma origem externa é liberada**: o navegador bloqueia chamadas de outros sites. Ferramentas como `curl` e Postman não passam por CORS e continuam funcionando.
+- No perfil `dev`, sem a variável, vale `http://localhost:3000`.
+- `*` é recusado na inicialização: as credenciais são liberadas no CORS, e um curinga deixaria qualquer site chamar a API em nome do usuário.
 
 ### Limite de tentativas no login da equipe
 

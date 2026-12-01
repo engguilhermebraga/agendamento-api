@@ -1,0 +1,3 @@
+# Checagens que rodam antes de o Spring criar os beans
+org.springframework.boot.EnvironmentPostProcessor=\
+com.guilhermebraga.agendamento_api.config.ConfiguracaoDoBancoNoProd

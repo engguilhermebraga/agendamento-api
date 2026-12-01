@@ -186,6 +186,8 @@ public class PortalHomeController {
             redirect.addFlashAttribute("mensagemSucesso", "Cadastro realizado com sucesso! Bem-vindo(a), " + cliente.getNome() + "!");
             return "redirect:/portal";
         } catch (BusinessException e) {
+            // E-mail ou CPF já existente: mensagem genérica (ClienteService.CADASTRO_RECUSADO_NO_PORTAL),
+            // sem o dado digitado. Conta no limite por IP: não chama cadastroComErroDeDigitacao
             model.addAttribute("mensagemErro", e.getMessage());
             return "portal/cadastro";
         }

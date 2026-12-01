@@ -1,5 +1,6 @@
 package com.guilhermebraga.agendamento_api.config;
 
+import com.guilhermebraga.agendamento_api.security.ErroJsonDaApi;
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
 import com.guilhermebraga.agendamento_api.security.LimiteLoginPainelFilter;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPainel;
@@ -8,6 +9,8 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,7 +18,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -30,7 +32,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -38,6 +39,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 
@@ -50,7 +52,8 @@ import java.util.List;
  *       <b>não</b> autentica a API.</li>
  *   <li>CSRF desligado: sem cookie de autenticação, um site de terceiros não consegue
  *       agir em nome do usuário (o token precisa ir no header {@code Authorization}).</li>
- *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403.</li>
+ *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403. Os dois no JSON
+ *       de erro da API ({@link ErroJsonDaApi}).</li>
  *   <li>GET → ROLE_USER ou ROLE_ADMIN; POST/PUT/PATCH/DELETE → apenas ROLE_ADMIN.</li>
  * </ul>
  *
@@ -83,12 +86,15 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain apiFilterChain(HttpSecurity http,
-                                              JwtAuthenticationFilter jwtFilter) throws Exception {
+                                              JwtAuthenticationFilter jwtFilter,
+                                              ErroJsonDaApi erroJsonDaApi,
+                                              @Qualifier("corsConfigurationSource")
+                                              CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
             .securityMatcher("/api/**")
             // Sem sessão nem cookie de autenticação: CSRF não se aplica (ver Javadoc da classe)
             .csrf(csrf -> csrf.disable())
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             // Não lê nem grava o SecurityContext na sessão HTTP: só o JWT da requisição autentica
             .securityContext(context -> context
@@ -100,9 +106,11 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-            // 401 direto na resposta (sem redirecionar para o login nem passar pela página /error)
+            // 401 e 403 direto na resposta, no JSON de erro da API
+            // (sem redirecionar para o login nem passar pela página /error)
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                .authenticationEntryPoint(erroJsonDaApi)
+                .accessDeniedHandler(erroJsonDaApi));
 
         return http.build();
     }
@@ -215,10 +223,16 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * CORS da API: as origens liberadas vêm de {@code app.cors.allowed-origins}
+     * (variável {@code CORS_ALLOWED_ORIGINS}, lista separada por vírgula).
+     * Vazia (padrão no prod): nenhuma origem externa é liberada. Ver {@link #origensPermitidas}.
+     */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins:}") String origens) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
+        config.setAllowedOrigins(origensPermitidas(origens));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -226,5 +240,27 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    /**
+     * Converte a lista separada por vírgula em origens exatas (sem espaços e sem itens vazios).
+     * Vazia ou em branco: lista vazia, ou seja, nenhuma origem externa liberada.
+     * <p>
+     * Curinga ({@code *}) é recusado na inicialização: com credenciais liberadas, ele deixaria
+     * qualquer site chamar a API em nome do usuário (e o Spring só falharia na hora da requisição).
+     */
+    static List<String> origensPermitidas(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return List.of();
+        }
+        List<String> origens = Arrays.stream(valor.split(","))
+                .map(String::trim)
+                .filter(origem -> !origem.isEmpty())
+                .toList();
+        if (origens.stream().anyMatch(origem -> origem.contains("*"))) {
+            throw new IllegalStateException("CORS_ALLOWED_ORIGINS (app.cors.allowed-origins) não aceita '*': "
+                    + "informe as origens exatas separadas por vírgula, ex.: https://app.suaclinica.com.br");
+        }
+        return origens;
     }
 }

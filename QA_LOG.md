@@ -9,3 +9,22 @@
 > - Resumo: <o que foi validado ou o que falhou, em 1 a 3 linhas>
 > - Commit: <hash curto, se aprovado>
 > ```
+
+## 2026-12-01 01:28 — T1 — tentativa 1/3 — APROVADO
+- Resumo: origens do CORS da API vêm de `app.cors.allowed-origins` (`CORS_ALLOWED_ORIGINS`); dev com padrão `http://localhost:3000`, prod sem padrão (nenhuma origem) e `*` recusado na inicialização. Validados os 5 critérios: preflight com origem listada e não listada, resolução por perfil, documentação no prod/README e repasse no docker compose. `./mvnw verify`: 340 testes, 0 falhas.
+- Commit: o próprio commit que traz esta entrada (`feat: CORS da API configurável por variável de ambiente (T1)`); o hash não cabe aqui sem mudar o commit
+
+## 2026-12-01 01:36 — T2 — tentativa 1/3 — APROVADO
+- Resumo: 401 (sem token, token inválido, expirado, sessão do painel) e 403 (USER em `POST /api/v1/servicos`) da cadeia `/api/**` saem em `application/json` com os mesmos campos do `GlobalExceptionHandler`, montados só em `CorpoDeErro` e escritos pelo `ErroJsonDaApi`; mensagem genérica, sem token nem exceção no corpo, `WWW-Authenticate: Bearer` no 401. Painel e portal inalterados (redirecionamento e 403 sem o JSON). `./mvnw verify`: 343 testes, 0 falhas. Observação não bloqueante: o `WWW-Authenticate` só é conferido no teste sem token.
+- Commit: o próprio commit que traz esta entrada (`feat: 401 e 403 da API no mesmo JSON de erro da API (T2)`); o hash não cabe aqui sem mudar o commit
+
+## 2026-12-01 01:45 — T3 — tentativa 1/3 — REPROVADO
+- Resumo: checagem de `DB_URL`/`DB_USER`/`DB_PASSWORD` no prod (`ConfiguracaoDoBancoNoProd`, `EnvironmentPostProcessor`) cumpre o caminho principal, a URL sem `jdbc:` e dev/test inalterados; 364 testes, 0 falhas. Falha: a leitura por `environment.getProperty` resolve `${...}` dentro do valor, então uma senha como `abc${2024}` estoura `PlaceholderResolutionException` com a senha na mensagem (vazamento e regressão: o datasource aceitava). Pedido: ler sem falhar em placeholder não resolvido, com teste de regressão.
+
+## 2026-12-01 01:52 — T3 — tentativa 2/3 — APROVADO
+- Resumo: falha da tentativa 1 corrigida: leitura por `PropertySourcesPropertyResolver` que ignora `${...}` não resolvido (como o Binder do datasource) e, em outra falha de resolução (ex.: referência circular), mensagem só com o nome da variável, sem valor nem causa encadeada. Validados os 4 critérios: variáveis ausentes/vazias listadas sem valores (inclusive subindo o `SpringApplication` real no prod), `DB_URL` sem `jdbc:`, dev/test inalterados e 25 testes da checagem. `./mvnw verify`: 368 testes, 0 falhas (o revisor somou 367 nos relatórios do Surefire; o Maven informou 368).
+- Commit: o próprio commit que traz esta entrada (`feat: erro claro na inicialização do prod sem DB_URL, DB_USER ou DB_PASSWORD (T3)`); o hash não cabe aqui sem mudar o commit
+
+## 2026-12-01 01:55 — T4 — tentativa 1/3 — APROVADO
+- Resumo: no portal, e-mail ou CPF já existente devolve a mesma mensagem genérica (`ClienteService.CADASTRO_RECUSADO_NO_PORTAL`), sem o dado digitado e sem dizer qual conflitou; a recusa continua contando no limite de cadastro por IP (agora testado com uma recusa por e-mail e outra por CPF); API (`POST /api/v1/clientes`) e painel mantêm a mensagem atual; o log registra o campo que conflitou com o CPF mascarado (`*********77`). `./mvnw verify`: 375 testes, 0 falhas. Observação não bloqueante: o log do conflito por e-mail grava o e-mail completo (fora do critério; sugestão de backlog).
+- Commit: o próprio commit que traz esta entrada (`feat: cadastro do portal sem revelar se o e-mail ou CPF já existe (T4)`); o hash não cabe aqui sem mudar o commit

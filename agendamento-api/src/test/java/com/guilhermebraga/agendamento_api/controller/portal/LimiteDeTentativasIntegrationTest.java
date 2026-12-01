@@ -151,11 +151,14 @@ class LimiteDeTentativasIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("pelo menos 6 caracteres")));
         }
-        for (int i = 0; i < 2; i++) {
-            cadastro("10.1.3.1", "ja.existe@teste.com", "1000000002" + i, "senha123")
-                    .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Já existe")));
-        }
+        // Recusado por e-mail e recusado por CPF já existente: os dois contam
+        cadastro("10.1.3.1", "ja.existe@teste.com", "10000000020", "senha123")
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Não foi possível concluir o cadastro")));
+        cadastro("10.1.3.1", "cpf.repetido@teste.com", "10000000005", "senha123")
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Não foi possível concluir o cadastro")));
+        assertThat(clienteRepository.findByEmail("cpf.repetido@teste.com")).isEmpty();
         cadastro("10.1.3.1", "robo9@teste.com", "10000000019", "senha123")
                 .andExpect(status().isTooManyRequests())
                 .andExpect(content().string(containsString("Muitas tentativas")));

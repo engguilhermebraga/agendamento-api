@@ -33,9 +33,14 @@ public class ClienteService {
     private final ClienteMapper clienteMapper;
     private final PasswordEncoder passwordEncoder;
 
-    /** Quem a clínica cadastrou não se cadastra de novo no portal: ativa a conta pelo link. */
-    static final String JA_CADASTRADO_PELA_CLINICA =
-            "Se você foi cadastrado pela clínica, faça login ou peça a ela o link de ativação.";
+    /**
+     * Resposta única do cadastro público do portal quando o e-mail ou o CPF já existe. Não repete o
+     * dado digitado nem diz qual dos dois conflitou: o cadastro não serve para descobrir quem é
+     * cliente. Quem a clínica cadastrou ativa a conta pelo link, não se cadastra de novo.
+     */
+    public static final String CADASTRO_RECUSADO_NO_PORTAL =
+            "Não foi possível concluir o cadastro com esses dados. Se você já tem conta, faça login. "
+                    + "Se foi cadastrado pela clínica, peça a ela o link de ativação.";
 
     /**
      * Cadastra novo cliente após validar duplicidade de CPF e e-mail.
@@ -138,18 +143,20 @@ public class ClienteService {
     /**
      * Cadastra um novo cliente a partir dos dados básicos (usado no portal).
      * Recebe a senha em texto claro e a armazena hasheada com BCrypt.
+     * E-mail ou CPF já existente: {@link #CADASTRO_RECUSADO_NO_PORTAL}, igual para os dois casos;
+     * o log registra qual conflitou, com o CPF mascarado.
      */
     @Transactional
     public Cliente criarPeloPortal(String nome, String email, String telefone, String cpf, String senha) {
 
         if (clienteRepository.findByEmail(email).isPresent()) {
-            throw new BusinessException(
-                    "Já existe um cliente cadastrado com o e-mail: " + email + ". " + JA_CADASTRADO_PELA_CLINICA);
+            log.warn("Cadastro pelo portal recusado — e-mail já cadastrado: {}", email);
+            throw new BusinessException(CADASTRO_RECUSADO_NO_PORTAL);
         }
 
         if (clienteRepository.findByCpf(cpf).isPresent()) {
-            throw new BusinessException(
-                    "Já existe um cliente cadastrado com o CPF: " + cpf + ". " + JA_CADASTRADO_PELA_CLINICA);
+            log.warn("Cadastro pelo portal recusado — CPF já cadastrado: {}", mascararCpf(cpf));
+            throw new BusinessException(CADASTRO_RECUSADO_NO_PORTAL);
         }
 
         Cliente cliente = Cliente.builder()
@@ -161,6 +168,14 @@ public class ClienteService {
                 .build();
 
         return clienteRepository.save(cliente);
+    }
+
+    /** CPF para o log: só os 2 últimos dígitos ({@code 12345678900} vira {@code *********00}). */
+    static String mascararCpf(String cpf) {
+        if (cpf == null || cpf.length() <= 2) {
+            return "***";
+        }
+        return "*".repeat(cpf.length() - 2) + cpf.substring(cpf.length() - 2);
     }
 
     /**

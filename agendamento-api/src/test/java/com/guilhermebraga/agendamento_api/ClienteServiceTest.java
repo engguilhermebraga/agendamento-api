@@ -157,6 +157,48 @@ class ClienteServiceTest {
     }
 
     // ================================================================
+    // CRIAR PELO PORTAL — duplicidade sem revelar o dado
+    // ================================================================
+
+    @Test
+    @DisplayName("portal: e-mail já cadastrado dá a mensagem genérica, sem o e-mail nem o CPF")
+    void criarPeloPortalComEmailDuplicadoDaMensagemGenerica() {
+        when(clienteRepository.findByEmail("joao@email.com")).thenReturn(Optional.of(clienteSalvo));
+
+        assertThatThrownBy(() -> clienteService.criarPeloPortal(
+                "João da Silva", "joao@email.com", "98988887777", "99988877766", "senha123"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(ClienteService.CADASTRO_RECUSADO_NO_PORTAL)
+                .message().doesNotContain("joao@email.com").doesNotContain("99988877766")
+                .doesNotContainIgnoringCase("e-mail").doesNotContainIgnoringCase("cpf");
+
+        verify(clienteRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("portal: CPF já cadastrado dá a mesma mensagem genérica, sem o CPF nem o e-mail")
+    void criarPeloPortalComCpfDuplicadoDaMesmaMensagem() {
+        when(clienteRepository.findByEmail("novo@email.com")).thenReturn(Optional.empty());
+        when(clienteRepository.findByCpf("12345678900")).thenReturn(Optional.of(clienteSalvo));
+
+        assertThatThrownBy(() -> clienteService.criarPeloPortal(
+                "Outra Pessoa", "novo@email.com", "98988887777", "12345678900", "senha123"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(ClienteService.CADASTRO_RECUSADO_NO_PORTAL)
+                .message().doesNotContain("12345678900").doesNotContain("novo@email.com");
+
+        verify(clienteRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("mascararCpf deixa só os 2 últimos dígitos e não quebra com valor curto ou nulo")
+    void mascararCpfDeixaSoOsDoisUltimosDigitos() {
+        assertThat(ClienteService.mascararCpf("12345678900")).isEqualTo("*********00");
+        assertThat(ClienteService.mascararCpf("12")).isEqualTo("***");
+        assertThat(ClienteService.mascararCpf(null)).isEqualTo("***");
+    }
+
+    // ================================================================
     // LISTAR TODOS
     // ================================================================
 
