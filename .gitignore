@@ -55,3 +55,4 @@ application-prod.properties
 !agendamento-api/src/main/resources/application-prod.properties
 application-production.yml
 application-secret.properties
+.claude/auto-dev/
