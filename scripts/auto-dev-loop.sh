@@ -76,7 +76,8 @@ for line in sys.stdin:
     qa = bool(ev.get("parent_tool_use_id"))
     pre = "[QA] " if qa else ""
     t = ev.get("type")
-    content = (ev.get("message") or {}).get("content") or []
+    msg = ev.get("message")
+    content = (msg.get("content") if isinstance(msg, dict) else None) or []
     if not isinstance(content, list):
         content = []
     if t == "assistant":
