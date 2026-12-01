@@ -37,12 +37,12 @@
     - [x] Teste unitário da checagem cobrindo: tudo presente, cada variável faltando, URL sem `jdbc:`; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: `JWT_SECRET` e `ADMIN_*` (já têm checagem própria), trocar de banco.
 
-- [ ] **T4 — Cadastro do portal sem revelar se o e-mail ou CPF já existe** [tentativas: 0/3]
+- [x] **T4 — Cadastro do portal sem revelar se o e-mail ou CPF já existe** [tentativas: 1/3]
   - Contexto: no cadastro público do portal, a mensagem de erro repete o e-mail/CPF e confirma que ele já está cadastrado (enumeração de usuários).
   - Critérios de aceite:
-    - [ ] No portal (`PortalHomeController`), cadastro com e-mail ou CPF já existente mostra uma mensagem genérica única, sem repetir o dado digitado e sem dizer qual dos dois conflitou.
-    - [ ] O cadastro recusado continua contando no limite de tentativas do portal (`LimitesDoPortal`).
-    - [ ] A API administrativa (`POST /api/v1/clientes`, autenticada) e o painel continuam com a mensagem atual.
-    - [ ] O log continua registrando a tentativa, sem gravar o CPF completo.
-    - [ ] Testes cobrindo e-mail duplicado e CPF duplicado no portal; `cd agendamento-api && ./mvnw verify` passando
+    - [x] No portal (`PortalHomeController`), cadastro com e-mail ou CPF já existente mostra uma mensagem genérica única, sem repetir o dado digitado e sem dizer qual dos dois conflitou.
+    - [x] O cadastro recusado continua contando no limite de tentativas do portal (`LimitesDoPortal`).
+    - [x] A API administrativa (`POST /api/v1/clientes`, autenticada) e o painel continuam com a mensagem atual.
+    - [x] O log continua registrando a tentativa, sem gravar o CPF completo.
+    - [x] Testes cobrindo e-mail duplicado e CPF duplicado no portal; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: fluxo de ativação e de redefinição de senha.
