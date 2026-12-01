@@ -389,8 +389,10 @@ java -jar target/agendamento-api-1.0.0.jar
 | Variável | Obrigatória | Descrição |
 |---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Recomendada | `prod`. Sem nenhum perfil, o `prod` já é o padrão. |
-| `DB_URL` | Sim | JDBC do MySQL, ex.: `jdbc:mysql://host:3306/agendamento_db`. Sem ela, a aplicação não sobe (erro `'url' must start with "jdbc"`). |
-| `DB_USER` / `DB_PASSWORD` | Sim | Credenciais do banco. Sem elas, a aplicação falha ao conectar (`Access denied`). |
+| `DB_URL` | Sim | JDBC do MySQL, ex.: `jdbc:mysql://host:3306/agendamento_db`. Precisa começar com `jdbc:`. |
+| `DB_USER` / `DB_PASSWORD` | Sim | Credenciais do banco. |
+
+No perfil `prod`, as três são conferidas logo na inicialização, antes de qualquer conexão: se alguma estiver ausente ou vazia, ou se o `DB_URL` não começar com `jdbc:`, a aplicação não sobe e a mensagem diz exatamente o que corrigir (por exemplo, `variáveis de ambiente ausentes ou vazias: DB_USER, DB_PASSWORD`), sem mostrar nenhum valor. Nos perfis `dev` e `test` (H2) elas não são usadas.
 
 ### Variáveis de ambiente do JWT
 

@@ -28,13 +28,13 @@
     - [x] Testes de integração para 401 sem token, 401 com token inválido e 403 por perfil; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: 404 de rota inexistente e 405 (ficam para outra tarefa).
 
-- [ ] **T3 — Erro claro na inicialização do prod quando falta configuração do banco** [tentativas: 0/3]
+- [x] **T3 — Erro claro na inicialização do prod quando falta configuração do banco** [tentativas: 2/3]
   - Contexto: sem `DB_URL`, `DB_USER` ou `DB_PASSWORD` no perfil prod, a aplicação falha com mensagens confusas (`'url' must start with "jdbc"`, `Access denied`).
   - Critérios de aceite:
-    - [ ] No perfil prod, se `DB_URL`, `DB_USER` ou `DB_PASSWORD` estiver ausente ou vazia, a aplicação para na inicialização com uma mensagem que diz exatamente quais variáveis faltam (sem imprimir o valor de nenhuma).
-    - [ ] Se `DB_URL` não começar com `jdbc:`, a mensagem diz isso.
-    - [ ] Nos perfis dev e test nada muda.
-    - [ ] Teste unitário da checagem cobrindo: tudo presente, cada variável faltando, URL sem `jdbc:`; `cd agendamento-api && ./mvnw verify` passando
+    - [x] No perfil prod, se `DB_URL`, `DB_USER` ou `DB_PASSWORD` estiver ausente ou vazia, a aplicação para na inicialização com uma mensagem que diz exatamente quais variáveis faltam (sem imprimir o valor de nenhuma).
+    - [x] Se `DB_URL` não começar com `jdbc:`, a mensagem diz isso.
+    - [x] Nos perfis dev e test nada muda.
+    - [x] Teste unitário da checagem cobrindo: tudo presente, cada variável faltando, URL sem `jdbc:`; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: `JWT_SECRET` e `ADMIN_*` (já têm checagem própria), trocar de banco.
 
 - [ ] **T4 — Cadastro do portal sem revelar se o e-mail ou CPF já existe** [tentativas: 0/3]
