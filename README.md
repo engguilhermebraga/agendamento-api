@@ -180,7 +180,7 @@ cd agendamento-api/agendamento-api
 
 # 3. Executar os testes
 ./mvnw test
-# Esperado: Tests run: 324, Failures: 0, Errors: 0, Skipped: 0
+# Esperado: Tests run: 340, Failures: 0, Errors: 0, Skipped: 0
 ```
 
 > No perfil `dev`, o `DataInitializer` popula automaticamente o banco com clientes, profissionais, serviços e agendamentos de exemplo ao subir o servidor.
@@ -252,6 +252,8 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 | Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente. Um POST sem o token (ou com a sessão expirada) volta para o login com o aviso "Sua sessão expirou" |
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
+
+O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
 
@@ -328,7 +330,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 ./mvnw test
 ```
 
-**324 testes** distribuídos em 5 camadas:
+**340 testes** distribuídos em 5 camadas:
 
 | Camada | Ferramenta | Escopo |
 |---|---|---|
@@ -336,7 +338,7 @@ Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, r
 | Repositório | JUnit 5 + H2 real | Consultas JPQL com rollback automático |
 | Controlador | MockMvc + @WithMockUser | Status HTTP, serialização, controle de acesso e respostas de erro |
 | Integração | MockMvc + H2 real | Fluxo completo criação → transições de status, as 4 etapas de agendamento do portal, a ativação de conta pelo link e o limite de tentativas |
-| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CSRF e as cadeias da API e do painel |
+| Configuração e segurança | JUnit 5 + MockEnvironment + MockMvc | Perfis dev/prod, migrações Flyway, segredo JWT, credenciais por variável de ambiente, CORS da API, CSRF e as cadeias da API e do painel |
 
 ---
 
@@ -417,6 +419,18 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 - Nos perfis `dev` e `test` (sem `prod` junto), quem não tiver as variáveis usa `admin/admin123` e `user/user123`, e a tela de login mostra essas credenciais. Os testes (`./mvnw test`) ignoram essas variáveis da máquina.
 
 Gere uma senha forte com `openssl rand -base64 24`.
+
+### CORS da API
+
+CORS é a regra do navegador que decide se um site em outro domínio (ex.: um front React em `https://app.suaclinica.com.br`) pode chamar a API. Vale só para a API (`/api/**`).
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `CORS_ALLOWED_ORIGINS` | Não | Origens liberadas, exatas (esquema + domínio + porta) e separadas por vírgula, ex.: `https://app.suaclinica.com.br,https://admin.suaclinica.com.br`. Propriedade `app.cors.allowed-origins`. |
+
+- No perfil `prod`, sem a variável, **nenhuma origem externa é liberada**: o navegador bloqueia chamadas de outros sites. Ferramentas como `curl` e Postman não passam por CORS e continuam funcionando.
+- No perfil `dev`, sem a variável, vale `http://localhost:3000`.
+- `*` é recusado na inicialização: as credenciais são liberadas no CORS, e um curinga deixaria qualquer site chamar a API em nome do usuário.
 
 ### Limite de tentativas no login da equipe
 

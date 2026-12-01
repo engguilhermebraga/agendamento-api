@@ -8,14 +8,14 @@
 > Estados: `- [ ]` pendente · `- [x]` aprovada pelo qa-reviewer · `- [!]` bloqueada (precisa de você).
 > Para liberar uma bloqueada: resolva o motivo registrado em `QA_LOG.md`, volte para `- [ ]` e zere as tentativas.
 
-- [ ] **T1 — CORS da API configurável por variável de ambiente** [tentativas: 0/3]
+- [x] **T1 — CORS da API configurável por variável de ambiente** [tentativas: 1/3]
   - Contexto: hoje a origem permitida está fixa em `http://localhost:3000` no `SecurityConfig.corsConfigurationSource()`. Um front em outro domínio não consegue chamar a API sem mudar código.
   - Critérios de aceite:
-    - [ ] As origens vêm da propriedade `app.cors.allowed-origins` (lista separada por vírgula), lida da variável de ambiente `CORS_ALLOWED_ORIGINS`.
-    - [ ] No perfil dev, o padrão continua `http://localhost:3000`. No perfil prod não há padrão permissivo: sem a variável, nenhuma origem externa é liberada (nunca `*` com credenciais).
-    - [ ] Teste de integração: preflight `OPTIONS /api/v1/servicos` com `Origin` permitida recebe `Access-Control-Allow-Origin`; com origem não listada, não recebe.
-    - [ ] A variável aparece documentada no `application-prod.properties` (comentário) e no README.
-    - [ ] Testes cobrindo os critérios acima e `cd agendamento-api && ./mvnw verify` passando
+    - [x] As origens vêm da propriedade `app.cors.allowed-origins` (lista separada por vírgula), lida da variável de ambiente `CORS_ALLOWED_ORIGINS`.
+    - [x] No perfil dev, o padrão continua `http://localhost:3000`. No perfil prod não há padrão permissivo: sem a variável, nenhuma origem externa é liberada (nunca `*` com credenciais).
+    - [x] Teste de integração: preflight `OPTIONS /api/v1/servicos` com `Origin` permitida recebe `Access-Control-Allow-Origin`; com origem não listada, não recebe.
+    - [x] A variável aparece documentada no `application-prod.properties` (comentário) e no README.
+    - [x] Testes cobrindo os critérios acima e `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: métodos e cabeçalhos permitidos, cadeia de segurança do painel e do portal.
 
 - [ ] **T2 — 401 e 403 da API no mesmo JSON de erro da API** [tentativas: 0/3]

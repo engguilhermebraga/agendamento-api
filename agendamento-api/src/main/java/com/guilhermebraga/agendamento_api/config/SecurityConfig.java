@@ -8,6 +8,8 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,6 +40,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 
@@ -83,12 +86,14 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain apiFilterChain(HttpSecurity http,
-                                              JwtAuthenticationFilter jwtFilter) throws Exception {
+                                              JwtAuthenticationFilter jwtFilter,
+                                              @Qualifier("corsConfigurationSource")
+                                              CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
             .securityMatcher("/api/**")
             // Sem sessão nem cookie de autenticação: CSRF não se aplica (ver Javadoc da classe)
             .csrf(csrf -> csrf.disable())
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             // Não lê nem grava o SecurityContext na sessão HTTP: só o JWT da requisição autentica
             .securityContext(context -> context
@@ -215,10 +220,16 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * CORS da API: as origens liberadas vêm de {@code app.cors.allowed-origins}
+     * (variável {@code CORS_ALLOWED_ORIGINS}, lista separada por vírgula).
+     * Vazia (padrão no prod): nenhuma origem externa é liberada. Ver {@link #origensPermitidas}.
+     */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins:}") String origens) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
+        config.setAllowedOrigins(origensPermitidas(origens));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -226,5 +237,27 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    /**
+     * Converte a lista separada por vírgula em origens exatas (sem espaços e sem itens vazios).
+     * Vazia ou em branco: lista vazia, ou seja, nenhuma origem externa liberada.
+     * <p>
+     * Curinga ({@code *}) é recusado na inicialização: com credenciais liberadas, ele deixaria
+     * qualquer site chamar a API em nome do usuário (e o Spring só falharia na hora da requisição).
+     */
+    static List<String> origensPermitidas(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return List.of();
+        }
+        List<String> origens = Arrays.stream(valor.split(","))
+                .map(String::trim)
+                .filter(origem -> !origem.isEmpty())
+                .toList();
+        if (origens.stream().anyMatch(origem -> origem.contains("*"))) {
+            throw new IllegalStateException("CORS_ALLOWED_ORIGINS (app.cors.allowed-origins) não aceita '*': "
+                    + "informe as origens exatas separadas por vírgula, ex.: https://app.suaclinica.com.br");
+        }
+        return origens;
     }
 }
