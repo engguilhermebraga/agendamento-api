@@ -1,5 +1,7 @@
 package com.guilhermebraga.agendamento_api.security;
 
+import com.guilhermebraga.agendamento_api.exception.CorpoDeErro;
+import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -11,17 +13,30 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,11 +52,51 @@ class CadeiasDeSegurancaIntegrationTest {
     @Autowired
     private WebApplicationContext context;
 
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    private static String corpo(MvcResult res) {
+        return new String(res.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /** Resposta no JSON de erro da API (mesmo formato do GlobalExceptionHandler, via CorpoDeErro). */
+    private static ResultMatcher erroJson(int status, String erro, String mensagem) {
+        List<ResultMatcher> verificacoes = List.of(
+                content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON),
+                jsonPath("$.timestamp").isNotEmpty(),
+                jsonPath("$.status").value(status),
+                jsonPath("$.erro").value(erro),
+                jsonPath("$.mensagem").value(mensagem),
+                jsonPath("$.detalhes").doesNotExist());
+        return resultado -> {
+            for (ResultMatcher verificacao : verificacoes) {
+                verificacao.match(resultado);
+            }
+        };
+    }
+
+    private static void assertSemDetalhesInternos(MvcResult res) {
+        assertThat(corpo(res))
+                .doesNotContainIgnoringCase("exception")
+                .doesNotContain("trace")
+                .doesNotContain("\"path\"")
+                .doesNotContain("org.springframework")
+                .doesNotContain("io.jsonwebtoken");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<String> campos(MvcResult res) {
+        Map<String, Object> json = jsonMapper.readValue(corpo(res), Map.class);
+        return json.keySet();
     }
 
     private String token(String usuario, String senha) throws Exception {
@@ -85,7 +140,17 @@ class CadeiasDeSegurancaIntegrationTest {
         @DisplayName("painel sem o papel ADMIN: continua 403 (não é caso de CSRF)")
         void painelSemPapelAdmin403() throws Exception {
             mockMvc.perform(get("/dashboard").with(user("user").roles("USER")))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isForbidden())
+                    // Não recebe o JSON de erro da API: segue para a página de erro do painel
+                    .andExpect(content().string(not(containsString(CorpoDeErro.MENSAGEM_ACESSO_NEGADO))));
+        }
+
+        @Test
+        @DisplayName("painel sem login: continua redirecionando para o login (não recebe o 401 da API)")
+        void painelSemLoginRedireciona() throws Exception {
+            mockMvc.perform(get("/web/clientes"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/web/login"));
         }
 
         @Test
@@ -194,17 +259,59 @@ class CadeiasDeSegurancaIntegrationTest {
     class Api {
 
         @Test
-        @DisplayName("sem token: 401 (não redireciona para o login)")
+        @DisplayName("sem token: 401 no JSON de erro da API (não redireciona para o login)")
         void semToken401() throws Exception {
-            mockMvc.perform(get("/api/v1/servicos"))
-                    .andExpect(status().isUnauthorized());
+            MvcResult res = mockMvc.perform(get("/api/v1/servicos"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                    .andExpect(erroJson(401, "Unauthorized", CorpoDeErro.MENSAGEM_NAO_AUTENTICADO))
+                    .andReturn();
+            assertSemDetalhesInternos(res);
         }
 
         @Test
-        @DisplayName("token inválido: 401")
+        @DisplayName("token inválido: 401 no JSON de erro, sem repetir o token")
         void tokenInvalido401() throws Exception {
-            mockMvc.perform(get("/api/v1/servicos").header("Authorization", "Bearer invalido"))
-                    .andExpect(status().isUnauthorized());
+            MvcResult res = mockMvc.perform(get("/api/v1/servicos").header("Authorization", "Bearer tokenInvalidoXyz"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(erroJson(401, "Unauthorized", CorpoDeErro.MENSAGEM_NAO_AUTENTICADO))
+                    .andReturn();
+            assertSemDetalhesInternos(res);
+            assertThat(corpo(res)).doesNotContain("tokenInvalidoXyz");
+        }
+
+        @Test
+        @DisplayName("token expirado (assinatura válida): 401 com a mesma mensagem genérica, sem citar a expiração")
+        void tokenExpirado401() throws Exception {
+            SecretKey chave = (SecretKey) ReflectionTestUtils.getField(jwtTokenProvider, "secretKey");
+            assertThat(chave).isNotNull();
+            Date passado = new Date(System.currentTimeMillis() - 60_000);
+            String expirado = Jwts.builder().subject("admin")
+                    .issuedAt(new Date(passado.getTime() - 60_000)).expiration(passado)
+                    .signWith(chave, Jwts.SIG.HS512).compact();
+
+            MvcResult res = mockMvc.perform(get("/api/v1/servicos").header("Authorization", "Bearer " + expirado))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(erroJson(401, "Unauthorized", CorpoDeErro.MENSAGEM_NAO_AUTENTICADO))
+                    .andReturn();
+            assertSemDetalhesInternos(res);
+            assertThat(corpo(res)).doesNotContain(expirado).doesNotContainIgnoringCase("expir");
+        }
+
+        @Test
+        @DisplayName("401 da segurança tem os mesmos campos do erro do GlobalExceptionHandler")
+        void mesmoFormatoDoHandler() throws Exception {
+            Set<String> camposDoHandler = campos(mockMvc.perform(get("/api/v1/servicos/999999")
+                            .header("Authorization", "Bearer " + token("admin", "admin123")))
+                    .andExpect(status().isNotFound())
+                    .andReturn());
+            Set<String> camposDoNaoAutenticado = campos(mockMvc.perform(get("/api/v1/servicos"))
+                    .andExpect(status().isUnauthorized())
+                    .andReturn());
+
+            assertThat(camposDoNaoAutenticado)
+                    .containsExactlyElementsOf(camposDoHandler)
+                    .containsExactly("timestamp", "status", "erro", "mensagem");
         }
 
         @Test
@@ -217,10 +324,11 @@ class CadeiasDeSegurancaIntegrationTest {
         }
 
         @Test
-        @DisplayName("cookie de sessão do painel não autentica a API: 401")
+        @DisplayName("cookie de sessão do painel não autentica a API: 401 no JSON de erro")
         void sessaoDoPainelNaoAutenticaApi() throws Exception {
             mockMvc.perform(get("/api/v1/servicos").session(loginNoPainel()))
-                    .andExpect(status().isUnauthorized());
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(erroJson(401, "Unauthorized", CorpoDeErro.MENSAGEM_NAO_AUTENTICADO));
         }
 
         @Test
@@ -235,16 +343,20 @@ class CadeiasDeSegurancaIntegrationTest {
         }
 
         @Test
-        @DisplayName("JWT de usuário comum: GET 200, POST 403")
+        @DisplayName("JWT de usuário comum: GET 200, POST 403 no JSON de erro da API")
         void usuarioComumSoLeitura() throws Exception {
             String token = token("user", "user123");
             mockMvc.perform(get("/api/v1/servicos").header("Authorization", "Bearer " + token))
                     .andExpect(status().isOk());
-            mockMvc.perform(post("/api/v1/servicos")
+            MvcResult res = mockMvc.perform(post("/api/v1/servicos")
                             .header("Authorization", "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"nome\":\"X\",\"duracaoMinutos\":30,\"preco\":10.00}"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isForbidden())
+                    .andExpect(erroJson(403, "Forbidden", CorpoDeErro.MENSAGEM_ACESSO_NEGADO))
+                    .andReturn();
+            assertSemDetalhesInternos(res);
+            assertThat(corpo(res)).doesNotContain(token);
         }
 
         @Test

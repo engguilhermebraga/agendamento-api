@@ -33,7 +33,6 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.util.WebUtils;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +47,8 @@ import java.util.UUID;
  * interfira no H2 Console, Swagger UI e outros servlets internos do Spring.
  * Por isso, erros que acontecem antes de existir um controller (rota inexistente → 404,
  * método não mapeado → 405) e os 401/403 da camada de segurança não passam por aqui.
+ * Os 401/403 da segurança usam o mesmo formato ({@link CorpoDeErro}), escrito pelo
+ * {@code ErroJsonDaApi}.
  * <p>
  * Estende {@link ResponseEntityExceptionHandler} para que os erros do próprio Spring MVC
  * dentro desses controllers (JSON inválido, parâmetro com tipo errado ou ausente, tipo de
@@ -164,7 +165,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
-                .body(buildBody(HttpStatus.FORBIDDEN, "Acesso negado.", null));
+                .body(buildBody(HttpStatus.FORBIDDEN, CorpoDeErro.MENSAGEM_ACESSO_NEGADO, null));
     }
 
     /**
@@ -272,19 +273,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Monta o corpo padronizado de todas as respostas de erro.
+     * Monta o corpo padronizado de todas as respostas de erro (formato único em {@link CorpoDeErro}).
      */
     private static Map<String, Object> buildBody(HttpStatus status,
                                                  String message,
                                                  @Nullable Object detalhes) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", LocalDateTime.now().toString());
-        body.put("status", status.value());
-        body.put("erro", status.getReasonPhrase());
-        body.put("mensagem", message);
-        if (detalhes != null) {
-            body.put("detalhes", detalhes);
-        }
-        return body;
+        return CorpoDeErro.montar(status, message, detalhes);
     }
 }

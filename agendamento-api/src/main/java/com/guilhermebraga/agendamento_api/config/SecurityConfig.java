@@ -1,5 +1,6 @@
 package com.guilhermebraga.agendamento_api.config;
 
+import com.guilhermebraga.agendamento_api.security.ErroJsonDaApi;
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
 import com.guilhermebraga.agendamento_api.security.LimiteLoginPainelFilter;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPainel;
@@ -17,7 +18,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -32,7 +32,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -53,7 +52,8 @@ import java.util.List;
  *       <b>não</b> autentica a API.</li>
  *   <li>CSRF desligado: sem cookie de autenticação, um site de terceiros não consegue
  *       agir em nome do usuário (o token precisa ir no header {@code Authorization}).</li>
- *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403.</li>
+ *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403. Os dois no JSON
+ *       de erro da API ({@link ErroJsonDaApi}).</li>
  *   <li>GET → ROLE_USER ou ROLE_ADMIN; POST/PUT/PATCH/DELETE → apenas ROLE_ADMIN.</li>
  * </ul>
  *
@@ -87,6 +87,7 @@ public class SecurityConfig {
     @Order(1)
     public SecurityFilterChain apiFilterChain(HttpSecurity http,
                                               JwtAuthenticationFilter jwtFilter,
+                                              ErroJsonDaApi erroJsonDaApi,
                                               @Qualifier("corsConfigurationSource")
                                               CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
@@ -105,9 +106,11 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-            // 401 direto na resposta (sem redirecionar para o login nem passar pela página /error)
+            // 401 e 403 direto na resposta, no JSON de erro da API
+            // (sem redirecionar para o login nem passar pela página /error)
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                .authenticationEntryPoint(erroJsonDaApi)
+                .accessDeniedHandler(erroJsonDaApi));
 
         return http.build();
     }

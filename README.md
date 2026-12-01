@@ -53,7 +53,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
 
 ### API REST (`/api/v1/`)
-- Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`
+- Autenticação só via JWT (sem sessão): sem token ou com token inválido → `401`; sem o papel exigido → `403` (os dois no JSON de erro da API)
 - CRUD completo de todas as entidades
 - Respostas de erro padronizadas em JSON, sem detalhes internos (ver [Erros da API](#erros-da-api))
 - Controle de acesso por papel (`ROLE_USER`, `ROLE_ADMIN`)
@@ -310,7 +310,8 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 | Status | Quando |
 |---|---|
 | `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
-| `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe) |
+| `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe). Em qualquer rota protegida de `/api/**`, sem token ou com token inválido/expirado: sempre a mesma mensagem genérica, sem dizer qual foi o motivo nem repetir o token, com o cabeçalho `WWW-Authenticate: Bearer` |
+| `403` | Token válido sem o papel exigido (ex.: perfil `USER` fazendo `POST /api/v1/servicos`): "Acesso negado." |
 | `404` | Recurso não encontrado |
 | `409` | Regra de negócio (conflito de horário, fora do horário de funcionamento, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
 | `415` | `Content-Type` diferente de `application/json` |
@@ -318,9 +319,9 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 
 Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, stack trace).
 
-Ficam fora desse formato os erros que acontecem antes de chegar a um endpoint, respondidos pelo Spring:
-- `401` por falta de token ou token inválido: sem corpo;
-- `403` por token sem o papel exigido, `404` de rota inexistente e `405` de método não mapeado: formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
+Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login.
+
+Ficam fora desse formato o `404` de rota inexistente e o `405` de método não mapeado, respondidos pelo Spring no formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
 
 ---
 

@@ -18,14 +18,14 @@
     - [x] Testes cobrindo os critérios acima e `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: métodos e cabeçalhos permitidos, cadeia de segurança do painel e do portal.
 
-- [ ] **T2 — 401 e 403 da API no mesmo JSON de erro da API** [tentativas: 0/3]
+- [x] **T2 — 401 e 403 da API no mesmo JSON de erro da API** [tentativas: 1/3]
   - Contexto: em `/api/**`, sem token a resposta é 401 sem corpo (`HttpStatusEntryPoint`) e o 403 sai no formato padrão do Spring, diferente do `GlobalExceptionHandler`.
   - Critérios de aceite:
-    - [ ] 401 em `/api/**` (sem token, token inválido ou expirado) devolve `application/json` com os mesmos campos de erro que o `GlobalExceptionHandler` usa, mensagem genérica, sem stack trace nem detalhe do token.
-    - [ ] 403 em `/api/**` (ex.: perfil USER fazendo `POST /api/v1/servicos`) devolve o mesmo formato JSON com status 403.
-    - [ ] O formato é montado num lugar só, reaproveitado pelo handler e pela segurança (sem duplicar a estrutura do JSON).
-    - [ ] O painel (`/web/**`) e o portal continuam com o comportamento atual (redirecionar para login / página de erro).
-    - [ ] Testes de integração para 401 sem token, 401 com token inválido e 403 por perfil; `cd agendamento-api && ./mvnw verify` passando
+    - [x] 401 em `/api/**` (sem token, token inválido ou expirado) devolve `application/json` com os mesmos campos de erro que o `GlobalExceptionHandler` usa, mensagem genérica, sem stack trace nem detalhe do token.
+    - [x] 403 em `/api/**` (ex.: perfil USER fazendo `POST /api/v1/servicos`) devolve o mesmo formato JSON com status 403.
+    - [x] O formato é montado num lugar só, reaproveitado pelo handler e pela segurança (sem duplicar a estrutura do JSON).
+    - [x] O painel (`/web/**`) e o portal continuam com o comportamento atual (redirecionar para login / página de erro).
+    - [x] Testes de integração para 401 sem token, 401 com token inválido e 403 por perfil; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: 404 de rota inexistente e 405 (ficam para outra tarefa).
 
 - [ ] **T3 — Erro claro na inicialização do prod quando falta configuração do banco** [tentativas: 0/3]
