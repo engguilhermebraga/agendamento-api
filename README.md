@@ -312,16 +312,17 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 | `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
 | `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe). Em qualquer rota protegida de `/api/**`, sem token ou com token inválido/expirado: sempre a mesma mensagem genérica, sem dizer qual foi o motivo nem repetir o token, com o cabeçalho `WWW-Authenticate: Bearer` |
 | `403` | Token válido sem o papel exigido (ex.: perfil `USER` fazendo `POST /api/v1/servicos`): "Acesso negado." |
-| `404` | Recurso não encontrado |
+| `404` | Recurso não encontrado. Rota inexistente em `/api/**` também (ex.: `GET /api/v1/auth/inexistente`): "Recurso não encontrado.", sem repetir o caminho pedido |
+| `405` | Método não aceito pela rota (ex.: `GET /api/v1/auth/login`, que só aceita `POST`): "Método HTTP não permitido para este recurso.", com os métodos aceitos no cabeçalho `Allow` |
 | `409` | Regra de negócio (conflito de horário, fora do horário de funcionamento, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
 | `415` | `Content-Type` diferente de `application/json` |
 | `500` | Erro inesperado. A resposta traz só uma mensagem genérica e um código `referencia`; a exceção completa fica no log com o mesmo código |
 
 Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, stack trace).
 
-Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login.
+Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) e o `404`/`405` de rota inexistente ou método não mapeado usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login, e uma página inexistente mostra a página de erro HTML.
 
-Ficam fora desse formato o `404` de rota inexistente e o `405` de método não mapeado, respondidos pelo Spring no formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
+A segurança decide antes do roteamento: sem token, uma rota inexistente em `/api/v1/**` responde `401` (e não `404`), e um perfil `USER` num método de escrita recebe `403`. Assim a API não revela quais rotas existem a quem não está autenticado.
 
 ---
 

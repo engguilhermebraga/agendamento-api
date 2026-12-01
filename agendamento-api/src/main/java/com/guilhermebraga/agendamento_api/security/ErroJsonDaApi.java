@@ -49,7 +49,12 @@ public class ErroJsonDaApi implements AuthenticationEntryPoint, AccessDeniedHand
         escrever(response, HttpStatus.FORBIDDEN, CorpoDeErro.MENSAGEM_ACESSO_NEGADO);
     }
 
-    private void escrever(HttpServletResponse response, HttpStatus status, String mensagem) throws IOException {
+    /**
+     * Escreve o JSON de erro da API ({@link CorpoDeErro}) direto na resposta.
+     * Também usado pelo {@code ErrosDeRotaDaApi} (404 de rota inexistente e 405 em {@code /api/**}).
+     * Se a resposta já foi enviada, não faz nada.
+     */
+    public void escrever(HttpServletResponse response, HttpStatus status, String mensagem) throws IOException {
         if (response.isCommitted()) {
             return;
         }

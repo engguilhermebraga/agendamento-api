@@ -11,8 +11,9 @@ import java.util.Map;
  * Formato único das respostas de erro da API ({@code timestamp}, {@code status}, {@code erro},
  * {@code mensagem} e, quando houver, {@code detalhes}).
  * <p>
- * Usado pelo {@link GlobalExceptionHandler} (erros dentro dos controllers) e pelo
- * {@code ErroJsonDaApi} (401 e 403 da camada de segurança, antes de chegar a um controller),
+ * Usado pelo {@link GlobalExceptionHandler} (erros dentro dos controllers), pelo
+ * {@code ErroJsonDaApi} (401 e 403 da camada de segurança, antes de chegar a um controller)
+ * e pelo {@link ErrosDeRotaDaApi} (404 de rota inexistente e 405 de método não mapeado),
  * para que o cliente da API receba sempre a mesma estrutura.
  *
  * @author Guilherme Braga
@@ -23,6 +24,10 @@ public final class CorpoDeErro {
     public static final String MENSAGEM_NAO_AUTENTICADO =
             "Autenticação necessária. Envie um token válido no cabeçalho Authorization.";
     public static final String MENSAGEM_ACESSO_NEGADO = "Acesso negado.";
+    /** 404 sem mensagem própria (ex.: rota inexistente): não repete o caminho pedido. */
+    public static final String MENSAGEM_NAO_ENCONTRADO = "Recurso não encontrado.";
+    /** 405: os métodos aceitos vão no cabeçalho {@code Allow}, não no corpo. */
+    public static final String MENSAGEM_METODO_NAO_PERMITIDO = "Método HTTP não permitido para este recurso.";
 
     private CorpoDeErro() {
     }
