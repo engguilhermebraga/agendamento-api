@@ -60,16 +60,16 @@
     - [x] Testes de integração: 404 com token, 404 em rota pública da API sem token, 405 com `Allow`, 401 em rota inexistente sem token e 404 HTML no painel/portal; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: 406, 415 e outros erros já tratados nos controllers; mudar o formato do `CorpoDeErro`.
 
-- [ ] **T6 — `expiracao` do login da API com fuso horário (UTC)** [tentativas: 0/3]
+- [x] **T6 — `expiracao` do login da API com fuso horário (UTC)** [tentativas: 1/3]
   - Contexto: `LoginResponse.expiracao` é `LocalDateTime`, montado com `ZoneId.systemDefault()` no `AuthController`. O JSON sai sem fuso (ex.: `2026-12-02T19:05:40`), e o mesmo instante muda de significado conforme o fuso do servidor (no Docker é UTC, na máquina de dev é -03:00). O cliente não sabe quando o token expira de fato.
   - Decisão já tomada (mudança de contrato autorizada): o campo continua com o nome `expiracao`, mas passa a ser `java.time.Instant`, serializado em ISO-8601 UTC com `Z` (ex.: `2026-12-02T22:05:40Z`).
   - Critérios de aceite:
-    - [ ] `LoginResponse.expiracao` é `Instant`, e o `AuthController` não usa mais `ZoneId.systemDefault()` nem `LocalDateTime` para montá-lo.
-    - [ ] O valor é o mesmo instante do claim `exp` do token (precisão de segundos).
-    - [ ] O JSON de `POST /api/v1/auth/login` traz `expiracao` como texto ISO-8601 terminado em `Z`, nunca como número (timestamp).
-    - [ ] O resultado não depende do fuso da JVM: teste que roda com `TimeZone` padrão diferente de UTC (ex.: `America/Sao_Paulo`) e confere o mesmo texto em UTC, restaurando o fuso no fim.
-    - [ ] README: na seção "API REST — Obter Token JWT", um exemplo da resposta mostrando `token`, `tipo` e `expiracao` em UTC.
-    - [ ] Testes cobrindo os critérios acima; `cd agendamento-api && ./mvnw verify` passando
+    - [x] `LoginResponse.expiracao` é `Instant`, e o `AuthController` não usa mais `ZoneId.systemDefault()` nem `LocalDateTime` para montá-lo.
+    - [x] O valor é o mesmo instante do claim `exp` do token (precisão de segundos).
+    - [x] O JSON de `POST /api/v1/auth/login` traz `expiracao` como texto ISO-8601 terminado em `Z`, nunca como número (timestamp).
+    - [x] O resultado não depende do fuso da JVM: teste que roda com `TimeZone` padrão diferente de UTC (ex.: `America/Sao_Paulo`) e confere o mesmo texto em UTC, restaurando o fuso no fim.
+    - [x] README: na seção "API REST — Obter Token JWT", um exemplo da resposta mostrando `token`, `tipo` e `expiracao` em UTC.
+    - [x] Testes cobrindo os critérios acima; `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: o `timestamp` do `CorpoDeErro` e as datas dos agendamentos (continuam `LocalDateTime`); validade do token (`JWT_EXPIRATION_MS`).
 
 - [ ] **T7 — Token CSRF renovado quando a sessão do portal muda de dono** [tentativas: 0/3]

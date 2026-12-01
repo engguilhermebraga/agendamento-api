@@ -234,6 +234,18 @@ curl -X POST http://localhost:8081/api/v1/auth/login \
   -d '{"email":"admin","senha":"admin123"}'
 ```
 
+Resposta (`200`):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "tipo": "Bearer",
+  "expiracao": "2026-12-02T22:05:40Z"
+}
+```
+
+`expiracao` é o instante em que o token deixa de valer (o mesmo do claim `exp`), sempre em UTC no formato ISO-8601 com `Z`, qualquer que seja o fuso do servidor. Converta para o fuso local no cliente (ex.: `22:05:40Z` = `19:05:40` em Brasília). A validade vem de `JWT_EXPIRATION_MS`.
+
 Usar o token retornado no header de todas as requisições protegidas:
 
 ```
