@@ -7,15 +7,20 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
-import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * Configuração do SpringDoc OpenAPI para geração automática de documentação Swagger.
- * 
- * Define metadados, servidores e informações da API que aparecem no Swagger UI.
- * 
+ * <p>
+ * Define metadados, contato, licença e o esquema de autenticação JWT que aparecem no Swagger UI.
+ * <p>
+ * Não declara servidores: o springdoc usa o endereço da própria requisição, então o "Try it out"
+ * chama o mesmo servidor que mostrou a página (local, homologação ou produção), sem URL fixa no
+ * código. Atrás de proxy (ex.: o Caddy do {@code docker-compose.prod.yml}), o endereço público com
+ * {@code https} depende de {@code SERVER_FORWARD_HEADERS_STRATEGY=native}, que faz o Tomcat aceitar
+ * o {@code X-Forwarded-Proto}/{@code X-Forwarded-Host} vindo do proxy.
+ * <p>
  * Acesso: http://localhost:8081/swagger-ui.html
  * JSON: http://localhost:8081/api-docs (springdoc.api-docs.path)
  */
@@ -25,7 +30,7 @@ public class OpenApiConfig {
     private static final String ESQUEMA_JWT = "bearerAuth";
 
     /**
-     * Configura os metadados da API (título, descrição, versão, contato, licença).
+     * Configura os metadados da API (título, descrição, versão, contato, licença) e o esquema JWT.
      * 
      * @return Objeto OpenAPI com as configurações
      */
@@ -38,9 +43,9 @@ public class OpenApiConfig {
                                 "arquitetura em camadas, padrões de projeto e documentação OpenAPI. " +
                                 "Trabalho de Conclusão de Curso (TCC) — Engenharia de Software, UNDB.")
                         .version("1.0.0")
+                        // Sem e-mail: o repositório é público; o contato é pelo GitHub
                         .contact(new Contact()
                                 .name("Guilherme Braga")
-                                .email("guilhermebraga@email.com")
                                 .url("https://github.com/engguilhermebraga/agendamento-api"))
                         .license(new License()
                                 .name("MIT License")
@@ -52,12 +57,6 @@ public class OpenApiConfig {
                         .scheme("bearer")
                         .bearerFormat("JWT")
                         .description("Token obtido em POST /api/v1/auth/login")))
-                .addSecurityItem(new SecurityRequirement().addList(ESQUEMA_JWT))
-                .addServersItem(new Server()
-                        .url("http://localhost:8081")
-                        .description("Servidor de Desenvolvimento"))
-                .addServersItem(new Server()
-                        .url("https://api.agendamento.prod.com")
-                        .description("Servidor de Produção"));
+                .addSecurityItem(new SecurityRequirement().addList(ESQUEMA_JWT));
     }
 }

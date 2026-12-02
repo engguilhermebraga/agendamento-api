@@ -97,3 +97,14 @@
     - [x] README (tabela de tecnologias) com a versão nova, e Javadoc do `OpenApiConfig` com o caminho real do JSON (`/api-docs`, não `/v3/api-docs`).
     - [x] `cd agendamento-api && ./mvnw verify` passando, sem aviso novo de incompatibilidade do springdoc no log de inicialização dos testes
   - Fora do escopo: subir o Spring Boot para 4.1/4.2 ou o springdoc para 3.1+; mudar as anotações de documentação dos controllers; a URL de produção fixa no `OpenApiConfig` (item de backlog: vir de variável de ambiente).
+
+- [x] **T9 — Swagger com o endereço real do servidor, sem servidores fixos no `OpenApiConfig`** [tentativas: 1/3]
+  - Contexto: o `OpenApiConfig` declara dois servidores fixos: `http://localhost:8081` ("Desenvolvimento") e `https://api.agendamento.prod.com` ("Produção", um domínio que não existe). No Swagger publicado, o "Try it out" chamaria o computador de quem visita ou um endereço inexistente. Sem servidores declarados, o springdoc usa o endereço da própria requisição. O contato também traz um e-mail fictício (`guilhermebraga@email.com`). O deploy planejado (`docker-compose.prod.yml`) roda atrás do Caddy com `SERVER_FORWARD_HEADERS_STRATEGY=native`.
+  - Critérios de aceite:
+    - [x] O `OpenApiConfig` não declara servidores (`addServersItem`/`servers`), e nenhum outro lugar do código fixa a URL da API. Também não entra variável de ambiente nova: o endereço vem da requisição.
+    - [x] `GET /api-docs` responde com um único servidor, igual ao endereço da requisição (ex.: `http://localhost` no MockMvc). Nem `localhost:8081` nem `api.agendamento.prod.com` aparecem na lista de servidores, e o domínio fictício não aparece em lugar nenhum do documento (o exemplo do campo `link` do `LinkAtivacaoResponse` é anotação de DTO, fora do escopo).
+    - [x] Atrás de proxy, com o servidor de verdade (`@SpringBootTest(webEnvironment = RANDOM_PORT)` e `server.forward-headers-strategy=native`): uma requisição vinda de `127.0.0.1` com `X-Forwarded-Proto: https` e `X-Forwarded-Host: agendamento.exemplo.com` recebe no `/api-docs` o servidor `https://agendamento.exemplo.com`.
+    - [x] Contato sem e-mail: nome e o link do repositório no GitHub (`https://github.com/engguilhermebraga/agendamento-api`). Nenhum e-mail no `OpenApiConfig` (o repositório é público).
+    - [x] Javadoc do `OpenApiConfig` atualizado: explica que o servidor vem da requisição e que, atrás de proxy, depende do `SERVER_FORWARD_HEADERS_STRATEGY=native`.
+    - [x] Testes cobrindo os critérios acima e `cd agendamento-api && ./mvnw verify` passando
+  - Fora do escopo: Content-Security-Policy (T10, com plano próprio); mudar as anotações de documentação dos controllers; propriedades `springdoc.*`.
