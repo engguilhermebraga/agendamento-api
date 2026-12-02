@@ -15,6 +15,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -103,6 +104,42 @@ class LimiteDeTentativasIntegrationTest {
 
         login("10.1.0.2", "limite.ip@teste.com", SENHA).andExpect(redirectedUrl("/portal"))
                 .andExpect(flash().attribute("mensagemSucesso", containsString("Bem-vindo")));
+    }
+
+    /** Login como o navegador faz: abre a página nesta sessão e envia o token do formulário dela (sem {@code csrf()}). */
+    private ResultActions loginPelaPagina(String endereco, String email, String senha, MockHttpSession sessao)
+            throws Exception {
+        String token = TokenCsrfDaPagina.de(mockMvc.perform(get("/portal").session(sessao)).andReturn());
+        return mockMvc.perform(post("/portal/login").with(ip(endereco)).session(sessao).param("_csrf", token)
+                .param("email", email).param("senha", senha));
+    }
+
+    @Test
+    @DisplayName("login barrado pelo limite não troca o token CSRF: o formulário da página seguinte ainda é aceito")
+    void limiteNaoPrendeOTokenCsrf() throws Exception {
+        cliente("limite.csrf@teste.com", "10000000091");
+        MockHttpSession sessao = new MockHttpSession();
+        for (int i = 0; i < 3; i++) {
+            loginPelaPagina("10.1.9.1", "limite.csrf@teste.com", "errada", sessao)
+                    .andExpect(flash().attribute("mensagemErro", "E-mail ou senha inválidos."));
+        }
+        MvcResult barrado = loginPelaPagina("10.1.9.1", "limite.csrf@teste.com", SENHA, sessao)
+                .andExpect(status().isTooManyRequests())
+                .andReturn();
+
+        // A página do 429 já traz o formulário. Enviado do mesmo IP, passa do CSRF (não volta como sessão
+        // expirada) e para só no limite
+        String daPaginaSeguinte = TokenCsrfDaPagina.de(barrado);
+        mockMvc.perform(post("/portal/login").with(ip("10.1.9.1")).session(sessao).param("_csrf", daPaginaSeguinte)
+                        .param("email", "limite.csrf@teste.com").param("senha", SENHA))
+                .andExpect(status().isTooManyRequests());
+
+        // O mesmo navegador, saindo por outro IP (ex.: trocou do 4G para o Wi-Fi), entra com esse formulário
+        mockMvc.perform(post("/portal/login").with(ip("10.1.9.2")).session(sessao).param("_csrf", daPaginaSeguinte)
+                        .param("email", "limite.csrf@teste.com").param("senha", SENHA))
+                .andExpect(redirectedUrl("/portal"))
+                .andExpect(flash().attribute("mensagemSucesso", containsString("Bem-vindo")));
+        assertThat(sessao.getAttribute("clienteLogado")).isNotNull();
     }
 
     @Test

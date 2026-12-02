@@ -47,8 +47,8 @@ import java.util.UUID;
  * interfira no H2 Console, Swagger UI e outros servlets internos do Spring.
  * Por isso, erros que acontecem antes de existir um controller (rota inexistente → 404,
  * método não mapeado → 405) e os 401/403 da camada de segurança não passam por aqui.
- * Os 401/403 da segurança usam o mesmo formato ({@link CorpoDeErro}), escrito pelo
- * {@code ErroJsonDaApi}.
+ * Eles usam o mesmo formato ({@link CorpoDeErro}): os 404/405 de {@code /api/**} são escritos
+ * pelo {@link ErrosDeRotaDaApi} e os 401/403 da segurança pelo {@code ErroJsonDaApi}.
  * <p>
  * Estende {@link ResponseEntityExceptionHandler} para que os erros do próprio Spring MVC
  * dentro desses controllers (JSON inválido, parâmetro com tipo errado ou ausente, tipo de
@@ -249,7 +249,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return switch (status) {
             case BAD_REQUEST -> "Requisição inválida.";
-            case NOT_FOUND -> "Recurso não encontrado.";
+            case NOT_FOUND -> CorpoDeErro.MENSAGEM_NAO_ENCONTRADO;
             case NOT_ACCEPTABLE -> "Formato de resposta não suportado.";
             default -> status.getReasonPhrase();
         };

@@ -73,7 +73,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | JJWT | 0.12.3 | Tokens JWT para a API REST |
 | Thymeleaf | — | Templates HTML server-side |
 | Bootstrap | 5.3.3 | Estilização das interfaces |
-| SpringDoc OpenAPI | 2.8.6 | Documentação automática (Swagger UI) |
+| SpringDoc OpenAPI | 3.0.3 | Documentação automática (Swagger UI) |
 | H2 Database | — | Banco em memória (dev/testes) |
 | MySQL Connector | — | Driver para banco persistente (produção) |
 | Flyway | — | Migrações versionadas do esquema do banco |
@@ -234,6 +234,18 @@ curl -X POST http://localhost:8081/api/v1/auth/login \
   -d '{"email":"admin","senha":"admin123"}'
 ```
 
+Resposta (`200`):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "tipo": "Bearer",
+  "expiracao": "2026-12-02T22:05:40Z"
+}
+```
+
+`expiracao` é o instante em que o token deixa de valer (o mesmo do claim `exp`), sempre em UTC no formato ISO-8601 com `Z`, qualquer que seja o fuso do servidor. Converta para o fuso local no cliente (ex.: `22:05:40Z` = `19:05:40` em Brasília). A validade vem de `JWT_EXPIRATION_MS`.
+
 Usar o token retornado no header de todas as requisições protegidas:
 
 ```
@@ -252,6 +264,10 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 | Web | painel (`/dashboard`, `/web/**`), portal (`/portal/**`) e o resto | Sessão (form login no painel; sessão própria no portal) | **Ligado**: os formulários com `th:action` recebem o campo `_csrf` automaticamente. Um POST sem o token (ou com a sessão expirada) volta para o login com o aviso "Sua sessão expirou" |
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
+
+Quando a sessão muda de dono (login no painel; no portal, login, cadastro com entrada automática, ativação da conta e saída), o id da sessão e o token CSRF são trocados: um formulário aberto antes não vale depois (volta com o aviso de sessão expirada), e qualquer página carregada depois funciona normalmente.
+
+Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só. Por isso, entrar, cadastrar-se, ativar a conta ou sair no portal também invalida um formulário do painel aberto antes em outra aba do mesmo navegador: o envio é recusado e leva à tela de login com o aviso de sessão expirada. O login do painel continua valendo, e basta recarregar a página do painel. O contrário também acontece: entrar no painel invalida formulários do portal abertos antes.
 
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
@@ -312,16 +328,17 @@ Os erros lançados pelos endpoints da API (`/auth`, `/clientes`, `/profissionais
 | `400` | Validação (`detalhes` traz as mensagens por campo, em ordem alfabética; erros que não são de um campo ficam em `geral`), JSON mal formatado, parâmetro com tipo errado (ex.: `/clientes/abc`) ou ausente |
 | `401` | Login recusado em `/auth/login` (sempre "Usuário ou senha inválidos.", sem dizer se o usuário existe). Em qualquer rota protegida de `/api/**`, sem token ou com token inválido/expirado: sempre a mesma mensagem genérica, sem dizer qual foi o motivo nem repetir o token, com o cabeçalho `WWW-Authenticate: Bearer` |
 | `403` | Token válido sem o papel exigido (ex.: perfil `USER` fazendo `POST /api/v1/servicos`): "Acesso negado." |
-| `404` | Recurso não encontrado |
+| `404` | Recurso não encontrado. Rota inexistente em `/api/**` também (ex.: `GET /api/v1/auth/inexistente`): "Recurso não encontrado.", sem repetir o caminho pedido |
+| `405` | Método não aceito pela rota (ex.: `GET /api/v1/auth/login`, que só aceita `POST`): "Método HTTP não permitido para este recurso.", com os métodos aceitos no cabeçalho `Allow` |
 | `409` | Regra de negócio (conflito de horário, fora do horário de funcionamento, e-mail duplicado...) ou registro em uso (ex.: excluir um profissional que tem agendamentos) |
 | `415` | `Content-Type` diferente de `application/json` |
 | `500` | Erro inesperado. A resposta traz só uma mensagem genérica e um código `referencia`; a exceção completa fica no log com o mesmo código |
 
 Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, stack trace).
 
-Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login.
+Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) e o `404`/`405` de rota inexistente ou método não mapeado usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login, e uma página inexistente mostra a página de erro HTML.
 
-Ficam fora desse formato o `404` de rota inexistente e o `405` de método não mapeado, respondidos pelo Spring no formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`), também sem detalhes internos.
+A segurança decide antes do roteamento: sem token, uma rota inexistente em `/api/v1/**` responde `401` (e não `404`), e um perfil `USER` num método de escrita recebe `403`. Assim a API não revela quais rotas existem a quem não está autenticado. A exceção é a parte pública `/api/v1/auth/**` (login), aberta a todos: ali, mesmo sem token, uma rota inexistente responde `404` e um método não aceito responde `405` com o cabeçalho `Allow`.
 
 ---
 

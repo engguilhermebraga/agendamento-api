@@ -4,6 +4,7 @@ import com.guilhermebraga.agendamento_api.security.ErroJsonDaApi;
 import com.guilhermebraga.agendamento_api.security.JwtAuthenticationFilter;
 import com.guilhermebraga.agendamento_api.security.LimiteLoginPainelFilter;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPainel;
+import com.guilhermebraga.agendamento_api.security.TrocaDeDonoDaSessao;
 import com.guilhermebraga.agendamento_api.security.UsuariosIniciais;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
@@ -35,6 +36,10 @@ import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -62,7 +67,9 @@ import java.util.List;
  *   <li>Sessão com form login ({@code /web/login}) para o painel ({@code /dashboard/**}, {@code /web/**}),
  *       com limite de tentativas ({@link LimiteLoginPainelFilter}).</li>
  *   <li>CSRF ligado: os formulários Thymeleaf com {@code th:action} recebem o campo
- *       {@code _csrf} automaticamente; POST sem o token → 403.</li>
+ *       {@code _csrf} automaticamente; POST sem o token → 403. O token é trocado quando a
+ *       sessão muda de dono: no painel pelo {@code formLogin}; no portal, que entra pelo
+ *       controller, pela {@link TrocaDeDonoDaSessao}.</li>
  *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
  *       recursos estáticos e páginas de erro.</li>
  *   <li>Console H2 liberado (e fora do CSRF) só no perfil {@code dev}.</li>
@@ -118,11 +125,16 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain webFilterChain(HttpSecurity http, Environment environment,
-                                              LimitesDoPainel limitesDoPainel) throws Exception {
+                                              LimitesDoPainel limitesDoPainel,
+                                              CsrfTokenRepository csrfTokenRepository,
+                                              CsrfTokenRequestHandler csrfTokenRequestHandler) throws Exception {
         boolean h2Console = consoleH2Ativo(environment);
 
         http
             .csrf(csrf -> {
+                // Os mesmos objetos que a TrocaDeDonoDaSessao usa para renovar o token no portal
+                csrf.csrfTokenRepository(csrfTokenRepository)
+                    .csrfTokenRequestHandler(csrfTokenRequestHandler);
                 if (h2Console) {
                     // O console H2 não envia o token CSRF nos formulários dele
                     csrf.ignoringRequestMatchers("/h2-console/**");
@@ -186,6 +198,24 @@ public class SecurityConfig {
     }
 
     private static final AccessDeniedHandler ACESSO_NEGADO_PADRAO = new AccessDeniedHandlerImpl();
+
+    /**
+     * Onde fica o token CSRF da cadeia web: na sessão HTTP (o mesmo padrão do Spring Security).
+     * É bean para que a cadeia e a {@link TrocaDeDonoDaSessao} usem o mesmo repositório.
+     */
+    @Bean
+    public CsrfTokenRepository csrfTokenRepository() {
+        return new HttpSessionCsrfTokenRepository();
+    }
+
+    /**
+     * Como o token vai para a página e é lido do formulário: mascarado a cada página contra BREACH
+     * (o mesmo padrão do Spring Security). Compartilhado com a {@link TrocaDeDonoDaSessao}.
+     */
+    @Bean
+    public CsrfTokenRequestHandler csrfTokenRequestHandler() {
+        return new XorCsrfTokenRequestAttributeHandler();
+    }
 
     /**
      * O {@link JwtAuthenticationFilter} é um {@code @Component} e, por ser um {@code Filter},

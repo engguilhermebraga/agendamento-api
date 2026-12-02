@@ -4,6 +4,7 @@ import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.security.LimiteDeLogin;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
+import com.guilhermebraga.agendamento_api.security.TrocaDeDonoDaSessao;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
@@ -45,6 +46,7 @@ public class PortalHomeController {
     private final AgendamentoService agendamentoService;
     private final Validator validator;
     private final LimitesDoPortal limites;
+    private final TrocaDeDonoDaSessao trocaDeDonoDaSessao;
 
     /** Nome do atributo de sessão do fluxo de agendamento (@SessionAttributes do PortalAgendamentoController). */
     static final String AGENDAMENTO_EM_ANDAMENTO = "novoAgendamento";
@@ -122,8 +124,8 @@ public class PortalHomeController {
             return "redirect:/portal";
         }
         limites.loginAceito(ip, email);
-        // Novo id de sessão ao autenticar: evita fixação de sessão
-        request.changeSessionId();
+        // Novo id de sessão (evita fixação de sessão) e novo token CSRF ao autenticar
+        trocaDeDonoDaSessao.trocar(request, response);
         session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO); // nada do cliente anterior neste navegador
         session.setAttribute("clienteLogado", cliente);
         redirect.addFlashAttribute("mensagemSucesso", "Bem-vindo(a), " + cliente.getNome() + "!");
@@ -180,7 +182,7 @@ public class PortalHomeController {
         try {
             Cliente cliente = clienteService.criarPeloPortal(dados.getNome(), dados.getEmail(),
                     dados.getTelefone(), dados.getCpf(), senha);
-            request.changeSessionId();
+            trocaDeDonoDaSessao.trocar(request, response);
             session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO);
             session.setAttribute("clienteLogado", cliente);
             redirect.addFlashAttribute("mensagemSucesso", "Cadastro realizado com sucesso! Bem-vindo(a), " + cliente.getNome() + "!");
@@ -195,15 +197,16 @@ public class PortalHomeController {
 
     /**
      * Logout — tira só o cliente da sessão. Painel e portal dividem a mesma sessão HTTP;
-     * invalidá-la inteira derrubaria também o login do admin e o token CSRF.
+     * invalidá-la inteira derrubaria também o login do admin. O id da sessão e o token CSRF são
+     * trocados ({@link TrocaDeDonoDaSessao}): um formulário aberto antes de sair não vale depois.
      */
     @PostMapping("/logout")
-    public String logout(HttpServletRequest request, HttpSession session) {
+    public String logout(HttpServletRequest request, HttpServletResponse response, HttpSession session) {
         session.removeAttribute("clienteLogado");
         // O agendamento pela metade (@SessionAttributes do fluxo) também sai: o próximo cliente
         // no mesmo navegador não pode ver nem confirmar as escolhas deste
         session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO);
-        request.changeSessionId();
+        trocaDeDonoDaSessao.trocar(request, response);
         return "redirect:/portal";
     }
 }
