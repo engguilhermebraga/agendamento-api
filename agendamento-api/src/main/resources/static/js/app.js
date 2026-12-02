@@ -151,22 +151,38 @@
         });
     }
 
-    /* Copia o valor de um campo (ex.: link de ativação) */
+    /* Copia o valor de um campo (ex.: link de ativação). O ícone de "copiado" só aparece se a cópia deu certo. */
     function copiar(botao) {
         var campo = porId(botao.getAttribute('data-copiar'));
         if (!campo) {
             return;
         }
-        botao.addEventListener('click', function () {
-            campo.select();
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(campo.value);
-            } else {
-                document.execCommand('copy');
-            }
-            var icone = botao.querySelector('i');
+        var icone = botao.querySelector('i');
+
+        function marcarCopiado() {
             if (icone) {
                 icone.className = 'bi bi-clipboard-check';
+            }
+        }
+
+        function copiarPeloCampo() {
+            // Jeito antigo: copia o texto selecionado no campo
+            campo.select();
+            try {
+                if (document.execCommand('copy')) {
+                    marcarCopiado();
+                }
+            } catch (e) {
+                // Sem cópia: o ícone continua o de copiar, e o link segue selecionado para Ctrl+C
+            }
+        }
+
+        botao.addEventListener('click', function () {
+            campo.select();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(campo.value).then(marcarCopiado, copiarPeloCampo);
+            } else {
+                copiarPeloCampo();
             }
         });
     }

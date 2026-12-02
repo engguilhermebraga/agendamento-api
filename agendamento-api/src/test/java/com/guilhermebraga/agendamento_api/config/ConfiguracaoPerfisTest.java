@@ -60,6 +60,14 @@ class ConfiguracaoPerfisTest {
     }
 
     @Test
+    @DisplayName("base: redirecionamentos relativos, para a CSP (form-action 'self') não recusar um http:// atrás de proxy")
+    void baseComRedirecionamentoRelativo() throws IOException {
+        Properties base = carregar("application.properties");
+
+        assertThat(base.getProperty("server.tomcat.use-relative-redirects")).isEqualTo("true");
+    }
+
+    @Test
     @DisplayName("dev: H2 em memória e console H2 ligado")
     void devUsaH2() throws IOException {
         Properties dev = carregar("application-dev.properties");

@@ -29,15 +29,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@code <script>} sem {@code src} (código embutido);</li>
  *   <li>atributo de evento ({@code onclick=}, {@code onsubmit=}, {@code th:onclick=}...);</li>
  *   <li>link {@code javascript:};</li>
- *   <li>recurso de outro domínio em {@code <script src>}, {@code <link href>} ou {@code <img src>}
- *       (ex.: CDN).</li>
+ *   <li>recurso de outro domínio em {@code <script src>}, {@code <link href>}, {@code <img src>},
+ *       {@code <iframe>}, {@code <source>}, {@code <video>}, {@code <embed>} ou {@code <object>} (ex.: CDN);</li>
+ *   <li>formulário que envia para outro domínio ({@code form-action 'self'});</li>
+ *   <li>{@code url(...)} ou {@code @import} de outro domínio em estilos (ex.: fonte do Google Fonts).</li>
  * </ul>
+ * Comentários não contam, exceto os de protótipo do Thymeleaf ({@code <!--/*}{@code /} ... {@code /*}{@code /-->}),
+ * cujo conteúdo vira HTML na página.
  * O código das telas vai para {@code static/js/app.js}, ligado por atributos {@code data-*}.
  */
 @DisplayName("CSP — templates sem script embutido, eventos, javascript: nem recursos de outro domínio")
 class TemplatesCompativeisComCspTest {
 
-    private static final Pattern COMENTARIO = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
+    /** Comentário HTML, menos o de protótipo do Thymeleaf ({@code <!--/*}{@code /}), que é renderizado. */
+    private static final Pattern COMENTARIO = Pattern.compile("<!--(?!/\\*/).*?-->", Pattern.DOTALL);
 
     private static final Pattern SCRIPT_EMBUTIDO = Pattern.compile(
             "<script\\b(?![^>]*\\s(?:th:|data-th-)?src\\s*=)[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -48,8 +53,17 @@ class TemplatesCompativeisComCspTest {
 
     private static final Pattern LINK_JAVASCRIPT = Pattern.compile("javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
+    private static final String OUTRO_DOMINIO = "\\s*=\\s*[\"']\\s*(?:@\\{\\s*)?(?:https?:)?//";
+
     private static final Pattern RECURSO_DE_OUTRO_DOMINIO = Pattern.compile(
-            "<(?:script|link|img)\\b[^>]*\\s(?:th:|data-th-)?(?:src|href)\\s*=\\s*[\"']\\s*(?:@\\{\\s*)?(?:https?:)?//",
+            "<(?:script|link|img|iframe|source|video|audio|embed|object)\\b[^>]*\\s(?:th:|data-th-)?(?:src|href|data|poster)"
+                    + OUTRO_DOMINIO, Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern FORMULARIO_PARA_OUTRO_DOMINIO = Pattern.compile(
+            "<form\\b[^>]*\\s(?:th:|data-th-)?action" + OUTRO_DOMINIO, Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern ESTILO_DE_OUTRO_DOMINIO = Pattern.compile(
+            "url\\(\\s*[\"']?\\s*(?:https?:)?//|@import\\s+(?:url\\(\\s*)?[\"']?\\s*(?:https?:)?//",
             Pattern.CASE_INSENSITIVE);
 
     private static final Map<String, Pattern> REGRAS = new LinkedHashMap<>();
@@ -59,6 +73,8 @@ class TemplatesCompativeisComCspTest {
         REGRAS.put("atributo de evento", ATRIBUTO_DE_EVENTO);
         REGRAS.put("link javascript:", LINK_JAVASCRIPT);
         REGRAS.put("recurso de outro domínio", RECURSO_DE_OUTRO_DOMINIO);
+        REGRAS.put("formulário para outro domínio", FORMULARIO_PARA_OUTRO_DOMINIO);
+        REGRAS.put("estilo de outro domínio", ESTILO_DE_OUTRO_DOMINIO);
     }
 
     /**
@@ -156,7 +172,16 @@ class TemplatesCompativeisComCspTest {
                 "<link href=\"//fonts.googleapis.com/css\" rel=\"stylesheet\">",
                 "<link th:href=\"@{https://cdn.exemplo.com/a.css}\" rel=\"stylesheet\">",
                 "<img src=\"http://exemplo.com/logo.png\">",
-                "<img class=\"logo\" th:src=\"@{//exemplo.com/logo.png}\">"
+                "<img class=\"logo\" th:src=\"@{//exemplo.com/logo.png}\">",
+                "<!--/*/ <script>init()</script> /*/-->",
+                "<form action=\"https://outro.com/coleta\" method=\"post\">",
+                "<form method=\"post\" th:action=\"@{https://outro.com/coleta}\">",
+                "<iframe src=\"https://www.youtube.com/embed/x\"></iframe>",
+                "<video><source src=\"//cdn.exemplo.com/v.mp4\"></video>",
+                "<style>@font-face{src:url(https://fonts.gstatic.com/x.woff2)}</style>",
+                "<div style=\"background:url('//exemplo.com/fundo.png')\">",
+                "<style>@import url(\"https://fonts.googleapis.com/css2?family=Inter\");</style>",
+                "<style>@import 'https://exemplo.com/tema.css';</style>"
         })
         void acha(String html) {
             assertThat(problemas(html)).as(html).isNotEmpty();
@@ -174,7 +199,11 @@ class TemplatesCompativeisComCspTest {
                 "<input data-filtro-tabela=\"tabelaClientes\" data-sem-resultado=\"noResults\">",
                 "<p>Clique on = para continuar</p>",
                 "<!-- <script>antigo()</script> e onclick=\"x\" num comentário -->",
-                "<img th:src=\"@{/images/logo.png}\" alt=\"\">"
+                "<img th:src=\"@{/images/logo.png}\" alt=\"\">",
+                "<!--/* comentário do Thymeleaf que some na renderização: <script>x()</script> */-->",
+                "<form th:action=\"@{/portal/login}\" method=\"post\">",
+                "<div style=\"background:url('/images/fundo.png')\">",
+                "<style>.a{background:url(data:image/svg+xml;base64,AAAA)}</style>"
         })
         void naoAcusaOQueAPoliticaPermite(String html) {
             assertThat(problemas(html)).as(html).isEmpty();

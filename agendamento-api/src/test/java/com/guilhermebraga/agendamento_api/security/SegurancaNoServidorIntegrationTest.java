@@ -24,15 +24,15 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Cookie de sessão e caminhos de {@code /webjars/**} com o servidor de verdade (Tomcat em porta
- * aleatória). O MockMvc não monta o {@code Set-Cookie} como o Tomcat (sem o {@code SameSite}) nem
- * normaliza o caminho antes da segurança, então estes casos só valem aqui.
+ * Cookie de sessão, redirecionamentos e caminhos de {@code /webjars/**} com o servidor de verdade
+ * (Tomcat em porta aleatória). O MockMvc não monta o {@code Set-Cookie} nem o {@code Location} como o
+ * Tomcat e não normaliza o caminho antes da segurança, então estes casos só valem aqui.
  * <p>
  * O {@code application.properties} dos testes substitui o principal: o {@code SameSite} conferido
  * aqui vem do código ({@code CookieDeSessaoConfig}), o mesmo que vale em produção.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@DisplayName("Segurança no servidor real — cookie de sessão com SameSite=Lax e /webjars sem atalho para o painel")
+@DisplayName("Segurança no servidor real — cookie SameSite=Lax, redirecionamentos relativos e /webjars sem atalho para o painel")
 class SegurancaNoServidorIntegrationTest {
 
     private static final Pattern CAMPO_CSRF = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"");
@@ -91,6 +91,42 @@ class SegurancaNoServidorIntegrationTest {
 
             assertThat(login.statusCode()).isEqualTo(302);
             assertThat(cookieDeSessao(login)).contains("; SameSite=Lax").contains("; HttpOnly");
+            // Relativo: atrás de um proxy com HTTPS, um http:// absoluto seria recusado pela CSP (form-action 'self')
+            assertThat(login.headers().firstValue(HttpHeaders.LOCATION)).hasValue("/dashboard");
+        }
+    }
+
+    @Nested
+    @DisplayName("Redirecionamentos relativos (CSP form-action 'self' atrás de proxy)")
+    class Redirecionamentos {
+
+        @Test
+        @DisplayName("sem login, o painel redireciona com Location relativo, sem http:// nem domínio")
+        void painelSemLogin() throws Exception {
+            HttpResponse<String> resposta = get("/dashboard");
+
+            assertThat(resposta.statusCode()).isEqualTo(302);
+            assertThat(resposta.headers().firstValue(HttpHeaders.LOCATION)).hasValue("/web/login");
+        }
+
+        @Test
+        @DisplayName("POST do portal (sair) redireciona com Location relativo")
+        void postDoPortal() throws Exception {
+            HttpResponse<String> portal = get("/portal");
+            Matcher csrf = CAMPO_CSRF.matcher(portal.body());
+            assertThat(csrf.find()).as("campo _csrf no portal").isTrue();
+
+            HttpResponse<String> sair = cliente.send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/portal/logout"))
+                            .header(HttpHeaders.CONTENT_TYPE, "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(
+                                    "_csrf=" + URLEncoder.encode(csrf.group(1), StandardCharsets.UTF_8)))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+            assertThat(sair.statusCode()).isEqualTo(302);
+            assertThat(sair.headers().firstValue(HttpHeaders.LOCATION)).hasValueSatisfying(
+                    destino -> assertThat(destino).startsWith("/portal").doesNotContain("://"));
         }
     }
 
