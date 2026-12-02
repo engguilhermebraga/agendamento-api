@@ -12,6 +12,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -52,7 +53,8 @@ public class ErroJsonDaApi implements AuthenticationEntryPoint, AccessDeniedHand
     /**
      * Escreve o JSON de erro da API ({@link CorpoDeErro}) direto na resposta.
      * Também usado pelo {@code ErrosDeRotaDaApi} (404 de rota inexistente e 405 em {@code /api/**}).
-     * Se a resposta já foi enviada, não faz nada.
+     * Se a resposta já foi enviada, não faz nada. Falha de escrita (ex.: o cliente desconectou)
+     * sai como {@link IOException}, que quem chama já trata.
      */
     public void escrever(HttpServletResponse response, HttpStatus status, String mensagem) throws IOException {
         if (response.isCommitted()) {
@@ -61,6 +63,12 @@ public class ErroJsonDaApi implements AuthenticationEntryPoint, AccessDeniedHand
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        jsonMapper.writeValue(response.getOutputStream(), CorpoDeErro.montar(status, mensagem, null));
+        try {
+            jsonMapper.writeValue(response.getOutputStream(), CorpoDeErro.montar(status, mensagem, null));
+        } catch (JacksonIOException e) {
+            // O Jackson 3 embrulha a falha de I/O numa exceção não checada: devolve a original
+            IOException causa = e.getCause();
+            throw causa != null ? causa : new IOException(e);
+        }
     }
 }
