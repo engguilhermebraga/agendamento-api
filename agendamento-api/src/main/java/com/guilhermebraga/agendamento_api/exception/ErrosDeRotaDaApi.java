@@ -17,6 +17,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 
@@ -38,7 +39,8 @@ import java.io.IOException;
  * </ul>
  * A segurança roda antes, nos filtros: rota inexistente sem token continua 401 e, com token
  * {@code USER} num método de escrita, 403. Assim a API não revela quais rotas existem a quem
- * não está autenticado.
+ * não está autenticado. A exceção é a parte pública {@code /api/v1/auth/**}, aberta a todos:
+ * ali o 404 e o 405 saem mesmo sem token.
  * <p>
  * Ordem {@value #ORDEM}: antes do conjunto padrão de resolvedores do Spring MVC (ordem 0),
  * que responderia com {@code sendError} e levaria a requisição para a página {@code /error}.
@@ -81,17 +83,20 @@ public class ErrosDeRotaDaApi implements HandlerExceptionResolver, Ordered {
         try {
             erroJsonDaApi.escrever(response, status, mensagem);
         } catch (IOException e) {
-            // Cliente desconectou no meio da escrita: deixa o tratamento padrão do Spring seguir
+            // Cliente desconectou no meio da escrita: desiste sem passar ao tratamento padrão, que
+            // tentaria um sendError numa resposta já comprometida e só geraria mais erros no log
             log.warn("Falha ao escrever o erro {} da API: {}", status.value(), e.getClass().getSimpleName());
-            return null;
         }
-        // ModelAndView vazio: erro tratado, a resposta já foi escrita
+        // ModelAndView vazio: erro tratado (a resposta já foi escrita, ou o cliente já foi embora)
         return new ModelAndView();
     }
 
-    /** Mesmo critério do {@code securityMatcher("/api/**")} da cadeia de segurança da API. */
+    /**
+     * Mesmo critério do {@code securityMatcher("/api/**")} da cadeia de segurança da API, com o
+     * caminho decodificado como a segurança e o Spring MVC comparam ({@code /%61pi/...} é {@code /api/...}).
+     */
     private static boolean naApi(HttpServletRequest request) {
-        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        String caminho = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         return caminho.equals("/api") || caminho.startsWith("/api/");
     }
 

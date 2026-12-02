@@ -338,7 +338,7 @@ Nenhuma resposta repete a mensagem interna da exceção (SQL, nomes de classes, 
 
 Os `401` e `403` da camada de segurança (antes de chegar a um endpoint) e o `404`/`405` de rota inexistente ou método não mapeado usam o mesmo formato, montado num lugar só (`CorpoDeErro`). O painel e o portal não mudam: sem login, redirecionam para a tela de login, e uma página inexistente mostra a página de erro HTML.
 
-A segurança decide antes do roteamento: sem token, uma rota inexistente em `/api/v1/**` responde `401` (e não `404`), e um perfil `USER` num método de escrita recebe `403`. Assim a API não revela quais rotas existem a quem não está autenticado.
+A segurança decide antes do roteamento: sem token, uma rota inexistente em `/api/v1/**` responde `401` (e não `404`), e um perfil `USER` num método de escrita recebe `403`. Assim a API não revela quais rotas existem a quem não está autenticado. A exceção é a parte pública `/api/v1/auth/**` (login), aberta a todos: ali, mesmo sem token, uma rota inexistente responde `404` e um método não aceito responde `405` com o cabeçalho `Allow`.
 
 ---
 

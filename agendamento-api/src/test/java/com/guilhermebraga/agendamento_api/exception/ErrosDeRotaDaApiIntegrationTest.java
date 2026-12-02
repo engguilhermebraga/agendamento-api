@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -101,6 +102,19 @@ class ErrosDeRotaDaApiIntegrationTest {
     @DisplayName("Rota inexistente com token válido → 404 no JSON da API, sem repetir o caminho")
     void rotaInexistenteComToken404() throws Exception {
         MvcResult res = mockMvc.perform(get("/api/v1/rota-inexistente")
+                        .header(HttpHeaders.AUTHORIZATION, token("user", "user123")))
+                .andExpect(status().isNotFound())
+                .andExpect(erroJson(404, "Not Found", CorpoDeErro.MENSAGEM_NAO_ENCONTRADO))
+                .andReturn();
+
+        assertSemDetalhesInternos(res, "rota-inexistente");
+    }
+
+    @Test
+    @DisplayName("Rota inexistente com o caminho codificado (/%61pi = /api) → o mesmo 404 no JSON da API")
+    void rotaInexistenteComCaminhoCodificado404() throws Exception {
+        // A segurança e o Spring MVC comparam o caminho decodificado: /%61pi/... é /api/...
+        MvcResult res = mockMvc.perform(get(URI.create("/%61pi/v1/rota-inexistente"))
                         .header(HttpHeaders.AUTHORIZATION, token("user", "user123")))
                 .andExpect(status().isNotFound())
                 .andExpect(erroJson(404, "Not Found", CorpoDeErro.MENSAGEM_NAO_ENCONTRADO))
