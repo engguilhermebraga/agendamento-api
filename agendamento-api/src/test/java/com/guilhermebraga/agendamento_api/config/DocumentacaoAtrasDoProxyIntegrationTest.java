@@ -30,7 +30,6 @@ class DocumentacaoAtrasDoProxyIntegrationTest {
     @Value("${local.server.port}")
     private int porta;
 
-    private final HttpClient http = HttpClient.newHttpClient();
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Test
@@ -43,7 +42,10 @@ class DocumentacaoAtrasDoProxyIntegrationTest {
                 .GET()
                 .build();
 
-        HttpResponse<String> resposta = http.send(requisicao, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> resposta;
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            resposta = http.send(requisicao, HttpResponse.BodyHandlers.ofString());
+        }
 
         assertThat(resposta.statusCode()).isEqualTo(200);
         JsonNode servidores = jsonMapper.readTree(resposta.body()).path("servers");

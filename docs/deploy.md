@@ -17,9 +17,12 @@ internet ──443/80──▶ caddy ──rede interna do Docker──▶ app:8
 
 ## O que você precisa
 
-- Um servidor Linux (ex.: Ubuntu 24.04) com 2 GB de RAM ou mais e acesso por SSH com chave.
-- Um nome apontando para o IP do servidor. Um subdomínio grátis do [DuckDNS](https://www.duckdns.org/)
-  (ex.: `agendamento.duckdns.org`) serve. O Caddy precisa do nome para conseguir o certificado.
+- Um servidor Linux (ex.: Ubuntu 24.04) com 4 GB de RAM ou mais e acesso por SSH com chave. A JVM
+  pode usar até 75% da memória da máquina e ainda divide o espaço com o MySQL e o Caddy; com 2 GB,
+  o sistema pode matar o app ou o banco quando a memória acaba.
+- Um nome apontando para o IP **IPv4** do servidor. Um subdomínio grátis do
+  [DuckDNS](https://www.duckdns.org/) (ex.: `agendamento.duckdns.org`) serve. O Caddy precisa do
+  nome para conseguir o certificado.
 - Docker com o Compose **2.24 ou mais novo** (o `docker-compose.prod.yml` usa `!reset`).
 
 ## 1. Servidor
@@ -35,7 +38,10 @@ internet ──443/80──▶ caddy ──rede interna do Docker──▶ app:8
    ([guia oficial](https://docs.docker.com/engine/install/ubuntu/)), ligue as atualizações
    automáticas de segurança (`sudo apt install unattended-upgrades`) e deixe o SSH só com chave
    (`PasswordAuthentication no`).
-4. **Endereço.** No DuckDNS, aponte o subdomínio para o IP público do servidor.
+4. **Endereço.** No DuckDNS, aponte o subdomínio para o IP público IPv4 do servidor. **Não crie
+   registro IPv6 (AAAA).** A rede do Docker deste compose é só IPv4: quem chegasse por IPv6 entraria
+   com o IP do gateway do Docker, e o limite de tentativas trataria todos esses visitantes como uma
+   pessoa só (as senhas erradas de um bloqueariam os outros).
 
 ## 2. Aplicação
 
@@ -55,17 +61,22 @@ Preencha o `.env`. Gere os segredos no próprio servidor e guarde uma cópia num
 | `ADMIN_USERNAME` | um nome que não seja `admin` |
 | `ADMIN_PASSWORD` | `openssl rand -base64 24` (12 ou mais caracteres) |
 | `DOMINIO` | o endereço público, sem `https://` (ex.: `agendamento.duckdns.org`) |
+| `COMPOSE_FILE` | `docker-compose.yml:docker-compose.prod.yml` |
+
+O `COMPOSE_FILE` faz todo `docker compose` deste servidor usar os dois arquivos sem precisar dos
+`-f`. Sem ele, um `docker compose up -d` esquecido sobe o app com a 8081 aberta e fora do HTTPS.
 
 Não é preciso definir `SERVER_FORWARD_HEADERS_STRATEGY` nem `AGENDAMENTO_PORTAL_URL_BASE`: o
-`docker-compose.prod.yml` já usa `native` e `https://DOMINIO`. `CORS_ALLOWED_ORIGINS` fica vazia
+`docker-compose.prod.yml` já usa `native` e, se o endereço do portal ficar vazio, `https://DOMINIO`. `CORS_ALLOWED_ORIGINS` fica vazia
 (painel, portal e Swagger estão no mesmo endereço). As demais variáveis estão explicadas no
 `.env.example` e no README.
 
 Suba tudo:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f app
+docker compose config --services   # deve listar caddy, app e mysql (sinal de que o COMPOSE_FILE valeu)
+docker compose up -d --build
+docker compose logs -f app
 ```
 
 **Primeira subida:**
@@ -83,6 +94,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f app
 
 Troque `<dominio>` pelo seu endereço.
 
+- `dig +short AAAA <dominio>` não devolve nada (só IPv4; veja o passo 1.4).
 - `curl -sI https://<dominio>/web/login` responde `200` com `strict-transport-security` e um
   `set-cookie: JSESSIONID=...; Secure; HttpOnly`.
 - `curl -sI http://<dominio>/web/login` redireciona (`308`) para `https://`.
@@ -106,20 +118,32 @@ Troque `<dominio>` pelo seu endereço.
 
 ## 4. Manutenção
 
-- **Atualizar a aplicação:**
-  `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`
-- **Atualizar as imagens base** (Caddy, MySQL) de vez em quando:
-  `docker compose -f docker-compose.yml -f docker-compose.prod.yml pull` e o mesmo `up -d`.
-- **Backup do banco** (ex.: diário, por cron), guardado fora do container:
+Com o `COMPOSE_FILE` no `.env`, os comandos abaixo já usam os dois arquivos.
+
+- **Atualizar a aplicação:** `git pull && docker compose up -d --build`
+- **Atualizar as imagens base** de vez em quando, para receber as correções de segurança:
 
   ```bash
-  docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T mysql \
-    sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --no-tablespaces -u"$MYSQL_USER" "$MYSQL_DATABASE"' \
-    > backup-$(date +%F).sql
+  docker compose pull caddy mysql      # imagens prontas
+  docker compose build --pull app      # o JRE da imagem do app (sem --pull, o cache antigo fica)
+  docker compose up -d
   ```
 
-  O `--no-tablespaces` evita o erro de privilégio `PROCESS`, que o usuário da aplicação não tem.
+- **Backup do banco:** `./deploy/backup.sh` grava `backup-AAAA-MM-DD_HHMM.sql.gz` em
+  `~/backups-agendamento` (ou na pasta passada como argumento), legível só pelo seu usuário, e apaga
+  os com mais de 14 dias (`BACKUP_DIAS`). Se o dump falhar, o script sai com erro e não deixa arquivo
+  pela metade. Para rodar todo dia às 3h, no `crontab -e`:
 
+  ```
+  0 3 * * * /home/ubuntu/agendamento-api/deploy/backup.sh >> /home/ubuntu/backup-agendamento.log 2>&1
+  ```
+
+  Troque o caminho pelo da sua pasta. O script entra sozinho na pasta do projeto, então o cron pode
+  rodar de qualquer lugar. O backup fica no mesmo disco do servidor: com dados reais de clientes,
+  leve uma cópia cifrada para fora da máquina (ex.: `gpg` ou `age` e um armazenamento externo).
+- **Restaurar um backup:**
+  `gunzip -c backup-....sql.gz | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"'`
+- Os logs dos containers têm teto (3 arquivos de 10 MB por serviço), para não encher o disco.
 - Os limites de tentativa ficam em memória e zeram a cada reinício do app.
 - Os certificados do Caddy ficam no volume `caddy-dados`. Não apague esse volume à toa: o
   Let's Encrypt limita quantos certificados um mesmo nome pode pedir por semana.

@@ -392,9 +392,11 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 - Só o Caddy abre portas para a internet (80 e 443, com HTTP redirecionando para HTTPS). A porta 8081 deixa de ser publicada: o app só é alcançado pelo Caddy, na rede interna do Docker.
-- O arquivo já liga `SERVER_FORWARD_HEADERS_STRATEGY=native` (o limite de tentativas vê o IP real, o cookie de sessão sai com `Secure` e as respostas trazem HSTS) e usa `https://DOMINIO` como `AGENDAMENTO_PORTAL_URL_BASE`.
+- O arquivo já liga `SERVER_FORWARD_HEADERS_STRATEGY=native` (o limite de tentativas vê o IP real, o cookie de sessão sai com `Secure` e as respostas trazem HSTS) e usa `https://DOMINIO` como `AGENDAMENTO_PORTAL_URL_BASE` quando essa variável fica vazia.
+- No servidor, `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` no `.env` faz todo `docker compose` usar os dois arquivos, sem o risco de um `up -d` esquecido subir o app na 8081, fora do HTTPS.
+- Logs dos containers com teto (3 × 10 MB por serviço) e backup do banco por `deploy/backup.sh` (compactado, legível só pelo dono, com rotação; pronto para o cron).
 - Precisa do Docker Compose 2.24 ou mais novo. O CI valida a combinação dos dois arquivos em todo PR.
-- Passo a passo completo (servidor, rede, primeira subida com o Flyway, conferências, backup e atualização): [docs/deploy.md](docs/deploy.md).
+- Passo a passo completo (servidor, rede só IPv4, primeira subida com o Flyway, conferências, backup, restauração e atualização): [docs/deploy.md](docs/deploy.md).
 
 ---
 
