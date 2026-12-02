@@ -125,7 +125,8 @@ mkdir -p "$LOGDIR"
 GIT=0
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   GIT=1
-  # CLAUDE.md fica de fora: tem uma alteração local proposital que nunca vai para commit.
+  # tasks.md e QA_LOG.md são escritos pelo próprio ciclo. O CLAUDE.md (versionado) fica de fora para
+  # um ajuste local no guia não travar o ciclo; os commits do ciclo nunca o incluem.
   SUJO="$(git status --porcelain | grep -vE " (tasks\.md|QA_LOG\.md|CLAUDE\.md)$" || true)"
   if [ -n "$SUJO" ] && [ "$ALLOW_DIRTY" != 1 ]; then
     falha "Há alterações não commitadas (além de tasks.md, QA_LOG.md e CLAUDE.md):"
