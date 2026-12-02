@@ -80,4 +80,14 @@ class CorsDaApiTest {
         MockHttpServletResponse recusada = preflight(source, "https://outro.exemplo.com.br");
         assertThat(recusada.getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isNull();
     }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/web/login", "/dashboard", "/portal/ativar", "/api-docs", "/apiv1/servicos"})
+    @DisplayName("a configuração vale só para /api/**: fora da API não há CORS, nem se outra cadeia herdar o .cors()")
+    void soParaAApi(String caminho) {
+        CorsConfigurationSource source = new SecurityConfig().corsConfigurationSource("https://app.exemplo.com.br");
+
+        assertThat(source.getCorsConfiguration(new MockHttpServletRequest("OPTIONS", caminho))).isNull();
+        assertThat(source.getCorsConfiguration(new MockHttpServletRequest("OPTIONS", "/api/v1/servicos"))).isNotNull();
+    }
 }

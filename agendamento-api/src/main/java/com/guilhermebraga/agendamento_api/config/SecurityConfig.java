@@ -78,7 +78,7 @@ import java.util.List;
  *       {@code _csrf} automaticamente; POST sem o token → 403. O token é trocado quando a
  *       sessão muda de dono: no painel pelo {@code formLogin}; no portal, que entra pelo
  *       controller, pela {@link TrocaDeDonoDaSessao}.</li>
- *   <li>Sem CORS: painel e portal são páginas e formulários do próprio site. Ver {@link #webFilterChain}.</li>
+ *   <li>Sem CORS: painel, portal e o OpenAPI ({@code /api-docs}) são do próprio site. Ver {@link #webFilterChain}.</li>
  *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
  *       recursos estáticos (inclusive o Bootstrap em {@code /webjars/**}) e páginas de erro.</li>
  *   <li>Content-Security-Policy {@value #CSP_DA_WEB}: só roda script servido pelo próprio app,
@@ -326,7 +326,9 @@ public class SecurityConfig {
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
+        // Só em /api/**: uma cadeia nova que herde o .cors() deste bean não libera origens com credenciais
+        // fora da API (painel, portal e /api-docs ficam sem CORS; ver webFilterChain)
+        source.registerCorsConfiguration("/api/**", config);
         return source;
     }
 

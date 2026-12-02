@@ -10,9 +10,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -51,20 +54,49 @@ class CorsSoNaApiIntegrationTest {
     }
 
     @ParameterizedTest(name = "GET {0}")
-    @ValueSource(strings = {"/web/login", "/portal", "/portal/cadastro"})
-    @DisplayName("páginas do painel e do portal abrem sem cabeçalho de CORS, mesmo para uma origem listada")
+    @ValueSource(strings = {"/web/login", "/portal", "/portal/cadastro", "/api-docs"})
+    @DisplayName("páginas do painel e do portal (e o OpenAPI) abrem sem cabeçalho de CORS, mesmo para uma origem listada")
     void paginasSemCors(String caminho) throws Exception {
         semCors(mockMvc.perform(get(caminho).header(HttpHeaders.ORIGIN, ORIGEM_LISTADA))
                 .andExpect(status().isOk()));
     }
 
-    @ParameterizedTest(name = "OPTIONS {0}")
-    @ValueSource(strings = {"/web/clientes", "/dashboard", "/portal/ativar"})
-    @DisplayName("preflight de uma origem listada para o painel ou o portal não é liberado")
-    void preflightDaWebSemCors(String caminho) throws Exception {
-        semCors(mockMvc.perform(options(caminho)
+    private ResultActions preflight(String caminho, RequestPostProcessor... extras) throws Exception {
+        MockHttpServletRequestBuilder requisicao = options(caminho)
                 .header(HttpHeaders.ORIGIN, ORIGEM_LISTADA)
-                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")));
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST");
+        for (RequestPostProcessor extra : extras) {
+            requisicao = requisicao.with(extra);
+        }
+        return mockMvc.perform(requisicao);
+    }
+
+    @ParameterizedTest(name = "OPTIONS {0}")
+    @ValueSource(strings = {"/web/clientes", "/dashboard"})
+    @DisplayName("preflight de uma origem listada para o painel, sem login: vai para o login, sem cabeçalho de CORS")
+    void preflightDoPainelSemLogin(String caminho) throws Exception {
+        semCors(preflight(caminho).andExpect(redirectedUrl("/web/login")));
+    }
+
+    @ParameterizedTest(name = "OPTIONS {0}")
+    @ValueSource(strings = {"/web/clientes", "/dashboard"})
+    @DisplayName("preflight de uma origem listada para o painel, com o admin logado: respondido sem cabeçalho de CORS")
+    void preflightDoPainelComAdmin(String caminho) throws Exception {
+        semCors(preflight(caminho, user("admin").roles("ADMIN")).andExpect(status().isOk()));
+    }
+
+    @Test
+    @DisplayName("preflight de uma origem listada para a ativação do portal: respondido sem cabeçalho de CORS")
+    void preflightDoPortal() throws Exception {
+        semCors(preflight("/portal/ativar").andExpect(status().isOk()));
+    }
+
+    @Test
+    @DisplayName("tela do painel lida pelo admin logado, com Origin de uma origem listada: sem cabeçalho de CORS")
+    void painelComAdminSemCors() throws Exception {
+        semCors(mockMvc.perform(get("/web/clientes").with(user("admin").roles("ADMIN"))
+                        .header(HttpHeaders.ORIGIN, ORIGEM_LISTADA))
+                .andExpect(status().isOk()));
     }
 
     @Test
