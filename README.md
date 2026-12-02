@@ -471,6 +471,7 @@ CORS é a regra do navegador que decide se um site em outro domínio (ex.: um fr
 - No perfil `prod`, sem a variável, **nenhuma origem externa é liberada**: o navegador bloqueia chamadas de outros sites. Ferramentas como `curl` e Postman não passam por CORS e continuam funcionando.
 - No perfil `dev`, sem a variável, vale `http://localhost:3000`.
 - `*` é recusado na inicialização: as credenciais são liberadas no CORS, e um curinga deixaria qualquer site chamar a API em nome do usuário.
+- Painel e portal não aceitam chamadas de outros sites, nem das origens listadas: as páginas não mandam cabeçalhos de CORS, e os formulários são protegidos pelo token CSRF e pelo cookie de sessão `SameSite=Lax`. Assim, a ativação de conta do portal funciona mesmo com o navegador mandando `Origin: null` (a página usa `Referrer-Policy: no-referrer` para o link não vazar).
 
 ### Limite de tentativas no login da equipe
 
