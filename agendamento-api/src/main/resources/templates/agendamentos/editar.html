@@ -68,7 +68,7 @@
                 <label for="servicoId" class="form-label">Serviço</label>
                 <select id="servicoId" name="servicoId" class="form-select"
                         required th:disabled="${bloqueado}"
-                        onchange="atualizarInfoServico(this)">
+                        data-info-servico="infoServico">
                     <option value="">Selecione um serviço...</option>
                     <option th:each="s : ${servicos}"
                             th:value="${s.id}"
@@ -78,10 +78,10 @@
                 </select>
                 <div id="infoServico" class="mt-2 d-none">
                     <span class="badge bg-light text-dark border me-2">
-                        <i class="bi bi-clock me-1"></i><span id="duracaoServico"></span> min
+                        <i class="bi bi-clock me-1"></i><span id="duracaoServico" data-mostra="duracao"></span> min
                     </span>
                     <span class="badge bg-light text-dark border">
-                        <i class="bi bi-tag me-1"></i>R$ <span id="precoServico"></span>
+                        <i class="bi bi-tag me-1"></i>R$ <span id="precoServico" data-mostra="preco"></span>
                     </span>
                 </div>
             </div>
@@ -144,23 +144,5 @@
 
 </div>
 
-<script>
-    function atualizarInfoServico(select) {
-        const opt = select.options[select.selectedIndex];
-        const info = document.getElementById('infoServico');
-        if (opt.value) {
-            document.getElementById('duracaoServico').textContent = opt.getAttribute('data-duracao');
-            document.getElementById('precoServico').textContent = parseFloat(opt.getAttribute('data-preco')).toFixed(2).replace('.', ',');
-            info.classList.remove('d-none');
-        } else {
-            info.classList.add('d-none');
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        const sel = document.getElementById('servicoId');
-        if (sel && sel.value) atualizarInfoServico(sel);
-    });
-</script>
 </body>
 </html>

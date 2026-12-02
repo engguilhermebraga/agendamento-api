@@ -4,7 +4,7 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Cadastro | Portal de Agendamento</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+    <link th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}" rel="stylesheet"/>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -118,6 +118,7 @@
             <div class="input-wrap">
                 <i class="bi bi-lock-fill input-icon"></i>
                 <input type="password" id="confirmarSenha" name="confirmarSenha" class="form-control"
+                       data-confere-com="senha" data-aviso-diferente="erroSenha"
                        placeholder="Repita a senha" required minlength="6" autocomplete="new-password"/>
             </div>
             <p id="erroSenha" class="err-msg">
@@ -133,14 +134,6 @@
         <i class="bi bi-box-arrow-in-right me-1"></i>Já tem cadastro? Faça login
     </a>
 </div>
-<script>
-    document.getElementById('btnCadastrar').addEventListener('click', function(e) {
-        var s = document.getElementById('senha').value;
-        var c = document.getElementById('confirmarSenha').value;
-        var err = document.getElementById('erroSenha');
-        if (s !== c) { e.preventDefault(); err.style.display = 'block'; }
-        else { err.style.display = 'none'; }
-    });
-</script>
+<script th:src="@{/js/app.js}"></script>
 </body>
 </html>

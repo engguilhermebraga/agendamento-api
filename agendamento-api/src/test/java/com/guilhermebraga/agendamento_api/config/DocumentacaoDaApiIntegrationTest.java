@@ -118,4 +118,12 @@ class DocumentacaoDaApiIntegrationTest {
                 .andExpect(jsonPath("$.operationsSorter").value("method"))
                 .andExpect(jsonPath("$.url").value("/api-docs"));
     }
+
+    @Test
+    @DisplayName("validator-url=none: o Swagger UI não carrega o selo de validator.swagger.io")
+    void semSeloDoValidadorOnline() throws Exception {
+        mockMvc.perform(get("/api-docs/swagger-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.validatorUrl").value("none"));
+    }
 }

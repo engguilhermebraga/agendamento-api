@@ -51,7 +51,7 @@
                             <form th:if="${ag.status.name() == 'AGENDADO' or ag.status.name() == 'CONFIRMADO'}"
                                   th:action="@{/portal/meus-agendamentos/{id}/cancelar(id=${ag.id})}"
                                   method="post" class="d-inline"
-                                  onsubmit="return confirm('Tem certeza que deseja cancelar este agendamento?')">
+                                  data-confirmar="Tem certeza que deseja cancelar este agendamento?">
                                 <button type="submit" class="btn btn-danger btn-sm">
                                     <i class="bi bi-x-circle me-1"></i>Cancelar
                                 </button>

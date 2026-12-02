@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * a requisição para a página {@code /error}, coisa que o MockMvc não faz.
  * Prova que a API responde no JSON de erro sem passar pela página de erro e que, fora de
  * {@code /api/**}, o painel e o portal continuam com a página de erro HTML.
+ * Confere também a Content-Security-Policy de cada cadeia nas respostas de erro.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DisplayName("ErrosDeRotaDaApi — 404/405 no servidor real: JSON na API, HTML no painel e no portal")
@@ -33,6 +34,9 @@ class ErrosDeRotaNoServidorIntegrationTest {
 
     private static final Pattern CAMPO_CSRF = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"");
     private static final String ACCEPT_DO_NAVEGADOR = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    private static final String CSP_DA_WEB = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+    private static final String CSP_DA_API = "default-src 'none'; frame-ancestors 'none'";
 
     @Value("${local.server.port}")
     private int porta;
@@ -64,6 +68,11 @@ class ErrosDeRotaNoServidorIntegrationTest {
         return resposta.headers().firstValue(HttpHeaders.CONTENT_TYPE).orElse("");
     }
 
+    /** Um único cabeçalho Content-Security-Policy, com a política esperada. */
+    private static void assertCsp(HttpResponse<?> resposta, String politica) {
+        assertThat(resposta.headers().allValues("Content-Security-Policy")).containsExactly(politica);
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> json(HttpResponse<String> resposta) {
         return jsonMapper.readValue(resposta.body(), Map.class);
@@ -80,6 +89,7 @@ class ErrosDeRotaNoServidorIntegrationTest {
         assertThat(corpo.keySet()).containsExactly("timestamp", "status", "erro", "mensagem");
         assertThat(corpo).containsEntry("status", 404).containsEntry("mensagem", CorpoDeErro.MENSAGEM_NAO_ENCONTRADO);
         assertThat(resposta.body()).doesNotContain("inexistente").doesNotContain("\"path\"");
+        assertCsp(resposta, CSP_DA_API);
     }
 
     @Test
@@ -104,6 +114,7 @@ class ErrosDeRotaNoServidorIntegrationTest {
         assertThat(resposta.statusCode()).isEqualTo(404);
         assertThat(tipo(resposta)).startsWith("text/html");
         assertThat(resposta.body()).contains("Página não encontrada").doesNotContain("\"mensagem\"");
+        assertCsp(resposta, CSP_DA_WEB);
     }
 
     @Test
@@ -130,5 +141,6 @@ class ErrosDeRotaNoServidorIntegrationTest {
         assertThat(resposta.statusCode()).isEqualTo(404);
         assertThat(tipo(resposta)).startsWith("text/html");
         assertThat(resposta.body()).contains("Página não encontrada").doesNotContain("\"mensagem\"");
+        assertCsp(resposta, CSP_DA_WEB);
     }
 }

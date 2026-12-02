@@ -72,7 +72,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | Spring Security | — | Autenticação e autorização |
 | JJWT | 0.12.3 | Tokens JWT para a API REST |
 | Thymeleaf | — | Templates HTML server-side |
-| Bootstrap | 5.3.3 | Estilização das interfaces |
+| Bootstrap + Bootstrap Icons | 5.3.3 / 1.11.3 | Estilização e ícones das interfaces, servidos pelo próprio app (WebJars, em `/webjars/**`), sem CDN |
 | SpringDoc OpenAPI | 3.0.3 | Documentação automática (Swagger UI) |
 | H2 Database | — | Banco em memória (dev/testes) |
 | MySQL Connector | — | Driver para banco persistente (produção) |
@@ -268,6 +268,10 @@ Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token
 Quando a sessão muda de dono (login no painel; no portal, login, cadastro com entrada automática, ativação da conta e saída), o id da sessão e o token CSRF são trocados: um formulário aberto antes não vale depois (volta com o aviso de sessão expirada), e qualquer página carregada depois funciona normalmente.
 
 Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só. Por isso, entrar, cadastrar-se, ativar a conta ou sair no portal também invalida um formulário do painel aberto antes em outra aba do mesmo navegador: o envio é recusado e leva à tela de login com o aviso de sessão expirada. O login do painel continua valendo, e basta recarregar a página do painel. O contrário também acontece: entrar no painel invalida formulários do portal abertos antes.
+
+**Content-Security-Policy (CSP).** Toda resposta diz ao navegador de onde a página pode carregar coisas. No painel, no portal, no Swagger UI e nas páginas de erro, a política é `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`. Na prática, só roda JavaScript servido pelo próprio app: se alguém conseguir injetar um `<script>`, um `onclick=` ou um link `javascript:` numa página, o navegador não executa. Também ficam bloqueados recursos de outros domínios e formulários que enviam para outro site. Por isso os templates não têm script embutido: o código das telas fica em `static/js/app.js`, ligado por atributos `data-*`, e o Bootstrap vem do próprio app. Um teste (`TemplatesCompativeisComCspTest`) lê todos os templates e falha se uma tela nova trouxer script embutido, evento, `javascript:` ou recurso de outro domínio. Os estilos embutidos ainda passam (`'unsafe-inline'` só no `style-src`): estilo não executa código, e movê-los para o CSS está no backlog. O console H2 do perfil `dev` fica fora da política, porque usa script embutido e frames. Na API (`/api/**`) a política é `default-src 'none'; frame-ancestors 'none'`, porque JSON não carrega nada.
+
+**Cookie de sessão com `SameSite=Lax`.** O `JSESSIONID` sai `HttpOnly` e `SameSite=Lax` em todos os perfis (`CookieDeSessaoConfig`). O navegador não manda o cookie quando outro site tenta enviar um formulário ou carregar uma página do sistema por baixo dos panos: é uma segunda barreira, além do token CSRF. Não é `Strict` de propósito: com ele, quem abre um link do sistema vindo de um e-mail ou do WhatsApp chegaria deslogado.
 
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 

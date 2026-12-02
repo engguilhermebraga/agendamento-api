@@ -20,7 +20,7 @@
     <div class="card mb-3 p-3">
         <input type="text" id="searchInput" class="form-control"
                placeholder="Buscar por nome, especialidade ou e-mail..."
-               oninput="filtrarTabela(this.value)">
+               data-filtro-tabela="tabelaProfissionais" data-sem-resultado="noResults">
     </div>
 
     <!-- Tabela -->
@@ -62,7 +62,7 @@
                             </a>
                             <form th:action="@{/web/profissionais/{id}/deletar(id=${p.id})}"
                                   method="post" class="d-inline"
-                                  onsubmit="return confirm('Confirmar exclusão? Esta ação não pode ser desfeita.')">
+                                  data-confirmar="Confirmar exclusão? Esta ação não pode ser desfeita.">
                                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Remover">
                                     <i class="bi bi-trash"></i>
                                 </button>
@@ -93,18 +93,5 @@
 
 </div>
 
-<script>
-    function filtrarTabela(query) {
-        var rows = document.querySelectorAll('#tabelaProfissionais tbody tr:not(#emptyRow)');
-        var q = query.trim().toLowerCase();
-        var visiveis = 0;
-        rows.forEach(function (row) {
-            var match = row.textContent.toLowerCase().includes(q);
-            row.style.display = match ? '' : 'none';
-            if (match) visiveis++;
-        });
-        document.getElementById('noResults').classList.toggle('d-none', q === '' || visiveis > 0);
-    }
-</script>
 </body>
 </html>

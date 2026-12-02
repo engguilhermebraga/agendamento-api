@@ -88,7 +88,7 @@
                         <div class="input-group input-group-sm">
                             <input type="text" id="linkAtivacao" class="form-control font-monospace"
                                    th:value="${linkAtivacao}" readonly/>
-                            <button type="button" class="btn btn-outline-secondary" id="btnCopiarLink"
+                            <button type="button" class="btn btn-outline-secondary" id="btnCopiarLink" data-copiar="linkAtivacao"
                                     title="Copiar link"><i class="bi bi-clipboard"></i></button>
                         </div>
                         <div class="mt-1">
@@ -99,7 +99,7 @@
                     </div>
 
                     <form th:action="@{/web/clientes/{id}/link-ativacao(id=${cliente.id})}" method="post"
-                          onsubmit="return confirm('Gerar um novo link? Se houver um link pendente, ele deixa de valer.')">
+                          data-confirmar="Gerar um novo link? Se houver um link pendente, ele deixa de valer.">
                         <button type="submit" class="btn btn-outline-primary btn-sm w-100">
                             <i class="bi bi-link-45deg me-1"></i>
                             <span th:text="${acesso.temSenha} ? 'Gerar link para redefinir a senha' : 'Gerar link de ativação'">
@@ -167,22 +167,6 @@
 
     </div>
 
-<script>
-    (function () {
-        var btn = document.getElementById('btnCopiarLink');
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-            var campo = document.getElementById('linkAtivacao');
-            campo.select();
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(campo.value);
-            } else {
-                document.execCommand('copy');
-            }
-            btn.innerHTML = '<i class="bi bi-clipboard-check"></i>';
-        });
-    })();
-</script>
 </div>
 </body>
 </html>
