@@ -90,6 +90,27 @@ class DocumentacaoDaApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("sem servidores fixos: o /api-docs traz um único servidor, o endereço da própria requisição")
+    void servidorVemDaRequisicao() throws Exception {
+        JsonNode openApi = openApi();
+        JsonNode servidores = openApi.path("servers");
+
+        assertThat(servidores.size()).isEqualTo(1);
+        assertThat(servidores.get(0).path("url").asString()).isEqualTo("http://localhost");
+        assertThat(servidores.toString()).doesNotContain("localhost:8081").doesNotContain("api.agendamento.prod.com");
+        assertThat(openApi.toString()).doesNotContain("api.agendamento.prod.com");
+    }
+
+    @Test
+    @DisplayName("contato sem e-mail, com o link do repositório no GitHub")
+    void contatoSemEmail() throws Exception {
+        JsonNode contato = openApi().path("info").path("contact");
+
+        assertThat(contato.has("email")).isFalse();
+        assertThat(contato.path("url").asString()).isEqualTo("https://github.com/engguilhermebraga/agendamento-api");
+    }
+
+    @Test
     @DisplayName("springdoc.swagger-ui.operationsSorter=method continua chegando à configuração do Swagger UI")
     void ordenacaoPorMetodoNoSwaggerUi() throws Exception {
         mockMvc.perform(get("/api-docs/swagger-config"))

@@ -1,0 +1,54 @@
+# Produção num servidor próprio (VPS): o mesmo docker-compose.yml, com o Caddy na frente.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Precisa do DOMINIO no .env (ex.: agendamento.duckdns.org) apontando para o IP do servidor,
+# com as portas 80 e 443 liberadas. Guia completo: docs/deploy.md
+# Requer Docker Compose 2.24 ou mais novo (por causa do !reset).
+# No servidor, ponha COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml no .env: assim um
+# "docker compose up -d" sem os dois -f não sobe o app exposto na 8081, fora do HTTPS.
+# Só IPv4: sem registro AAAA no DNS. Numa rede do Docker sem IPv6, quem chega por IPv6 aparece com
+# o IP do gateway do Docker, e o limite de tentativas juntaria todos esses visitantes num IP só.
+
+# Teto para os logs no disco do servidor (o Docker guarda a saída dos containers sem limite)
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logs
+    depends_on:
+      - app
+    # As únicas portas abertas para a internet. A 443/udp é o HTTP/3.
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env (o endereço público do servidor)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados e chaves do HTTPS: sem este volume, cada reinício pediria um certificado novo
+      - caddy-dados:/data
+      - caddy-config:/config
+
+  app:
+    logging: *logs
+    # A 8081 deixa de abrir no servidor: o app só é alcançado pelo Caddy, na rede interna do Docker
+    ports: !reset []
+    environment:
+      # Sempre atrás do Caddy: o Tomcat aceita o X-Forwarded-For/Proto só de redes internas (onde o
+      # Caddy está). Assim o limite de tentativas vê o IP real e o cookie de sessão sai com Secure.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # Endereço público usado no link de ativação do portal: o do .env, se definido, senão o DOMINIO
+      AGENDAMENTO_PORTAL_URL_BASE: ${AGENDAMENTO_PORTAL_URL_BASE:-https://${DOMINIO:?defina DOMINIO no .env}}
+
+  mysql:
+    logging: *logs
+
+volumes:
+  caddy-dados:
+  caddy-config:
