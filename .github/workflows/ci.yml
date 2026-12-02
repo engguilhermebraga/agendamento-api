@@ -58,7 +58,11 @@ jobs:
           JWT_SECRET: ci
           ADMIN_USERNAME: ci
           ADMIN_PASSWORD: ci
-        run: docker compose config --quiet
+          DOMINIO: ci.example.com
+        run: |
+          docker compose config --quiet
+          # Produção com o Caddy na frente (docker-compose.prod.yml)
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
 
       - name: Build da imagem
         run: docker build --tag agendamento-api:ci agendamento-api

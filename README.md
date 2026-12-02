@@ -382,6 +382,20 @@ docker compose up --build
 - Para mudar a porta no seu computador, use `APP_PORT` no `.env`.
 - O container roda no fuso `America/Sao_Paulo` (variável `TZ`). Os horários são gravados na hora local da clínica, e as regras "no passado", horários de hoje e antecedência do cancelamento dependem desse fuso. Sem ele, o container ficaria em UTC, 3 horas à frente.
 
+### Deploy num servidor próprio (VPS)
+
+O `docker-compose.prod.yml` acrescenta ao compose acima o [Caddy](https://caddyserver.com/) como proxy na frente da aplicação, com HTTPS automático (Let's Encrypt):
+
+```bash
+# no .env, além dos segredos: DOMINIO=agendamento.duckdns.org (o endereço público, apontando para o servidor)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+- Só o Caddy abre portas para a internet (80 e 443, com HTTP redirecionando para HTTPS). A porta 8081 deixa de ser publicada: o app só é alcançado pelo Caddy, na rede interna do Docker.
+- O arquivo já liga `SERVER_FORWARD_HEADERS_STRATEGY=native` (o limite de tentativas vê o IP real, o cookie de sessão sai com `Secure` e as respostas trazem HSTS) e usa `https://DOMINIO` como `AGENDAMENTO_PORTAL_URL_BASE`.
+- Precisa do Docker Compose 2.24 ou mais novo. O CI valida a combinação dos dois arquivos em todo PR.
+- Passo a passo completo (servidor, rede, primeira subida com o Flyway, conferências, backup e atualização): [docs/deploy.md](docs/deploy.md).
+
 ---
 
 ## Configuração para Produção (MySQL)
@@ -505,7 +519,7 @@ O formato é `tentativas/janela`, com as unidades `s`, `m`, `h` ou `d` (janela d
 - **O log** registra o IP bloqueado (uma vez por janela), nunca o e-mail.
 - **IPv6 conta pela rede `/64`**: uma conexão costuma receber a faixa inteira, e cada endereço dela teria o próprio limite. **O e-mail conta sem acentos, espaços e maiúsculas**, como o MySQL compara: "víctor@x.com" e "victor@x.com" dividem o mesmo contador.
 - **Memória com teto** de 10 mil chaves por regra. Cheia, saem primeiro as janelas vencidas e depois as chaves com menos tentativas, então uma enxurrada de chaves novas não apaga o contador de quem está perto do limite.
-- **Atrás de proxy reverso** (nginx, balanceador), todas as requisições chegam com o IP do proxy e o limite por IP valeria para todo mundo junto. Nesse caso defina `SERVER_FORWARD_HEADERS_STRATEGY=native` para usar o IP do cabeçalho `X-Forwarded-For`, e garanta que o proxy sobrescreve esse cabeçalho. Por padrão o Tomcat confia nesse cabeçalho vindo de qualquer endereço de rede privada (10.x, 172.16–31.x, 192.168.x); se outras máquinas dessas redes alcançam a aplicação sem passar pelo proxy, restrinja ao IP do proxy com `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular, ex.: `10\.0\.0\.5`). Sem proxy, deixe `none` (o padrão): senão qualquer um forja o cabeçalho e escapa do limite.
+- **Atrás de proxy reverso** (nginx, balanceador), todas as requisições chegam com o IP do proxy e o limite por IP valeria para todo mundo junto. Nesse caso defina `SERVER_FORWARD_HEADERS_STRATEGY=native` para usar o IP do cabeçalho `X-Forwarded-For`, e garanta que o proxy sobrescreve esse cabeçalho (o `docker-compose.prod.yml` já faz isso, com o Caddy; ver [Deploy num servidor próprio](#deploy-num-servidor-próprio-vps)). Por padrão o Tomcat confia nesse cabeçalho vindo de qualquer endereço de rede privada (10.x, 172.16–31.x, 192.168.x); se outras máquinas dessas redes alcançam a aplicação sem passar pelo proxy, restrinja ao IP do proxy com `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular, ex.: `10\.0\.0\.5`). Sem proxy, deixe `none` (o padrão): senão qualquer um forja o cabeçalho e escapa do limite.
 - **Limites conhecidos:** os contadores ficam na memória da aplicação. Reiniciar zera tudo, e com várias instâncias cada uma conta separado (aí o caminho é guardar os contadores no Redis). Clientes atrás do mesmo IP (rede de operadora com CGNAT, Wi-Fi da clínica) dividem o limite por IP; se isso atrapalhar, aumente os valores.
 
 ---

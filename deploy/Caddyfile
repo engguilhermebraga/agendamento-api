@@ -1,0 +1,8 @@
+# Proxy na frente do app (docker-compose.prod.yml).
+# O Caddy pede e renova sozinho o certificado HTTPS do DOMINIO, redireciona HTTP para HTTPS e
+# repassa as visitas ao app. Ele grava o IP de quem chegou no X-Forwarded-For, sem aceitar o
+# valor que o próprio visitante mandou (só confiaria nele vindo de um proxy configurado).
+{$DOMINIO} {
+	encode zstd gzip
+	reverse_proxy app:8081
+}
