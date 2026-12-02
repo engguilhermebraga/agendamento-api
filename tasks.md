@@ -86,14 +86,14 @@
     - [x] Testes de integração com sessão real (MockMvc, sem `csrf()` do spring-security-test nos POSTs que provam a troca): para login, cadastro, ativação e logout, o token anterior é recusado e o novo é aceito. Os tokens renderizados mudam a cada página (`XorCsrfTokenRequestAttributeHandler`), por isso o teste confere aceite e recusa, não igualdade de texto. `cd agendamento-api && ./mvnw verify` passando
   - Fora do escopo: encerrar sessões abertas ao redefinir a senha (item de backlog separado); mudar o repositório de tokens (cookie, um token por área, etc.); separar a sessão do painel e a do portal (item de backlog: também resolve a saída do painel apagar a sessão do cliente logado no portal).
 
-- [ ] **T8 — SpringDoc 3.0.3, a linha feita para o Spring Boot 4.0** [tentativas: 0/3]
+- [x] **T8 — SpringDoc 3.0.3, a linha feita para o Spring Boot 4.0** [tentativas: 2/3]
   - Contexto: o `pom.xml` usa `springdoc-openapi-starter-webmvc-ui` 2.8.6, da linha do Spring Boot 3. O projeto está no Spring Boot 4.0.5, e o springdoc 3.0.3 é compilado exatamente contra o Boot 4.0.5 (as linhas 3.1.x e 3.2.x são do Boot 4.1 e 4.2).
   - Critérios de aceite:
-    - [ ] `springdoc-openapi-starter-webmvc-ui` na versão 3.0.3 no `pom.xml`.
-    - [ ] `GET /swagger-ui.html` sem login chega à interface: redireciona para a página do Swagger UI, e essa página responde 200 com HTML (teste de integração seguindo o redirecionamento).
-    - [ ] `GET /api-docs` sem login responde 200 com o OpenAPI listando os endpoints de `/api/v1/**` (ex.: `/api/v1/servicos` e `/api/v1/auth/login`) e o esquema `bearerAuth` (o teste atual `openApiDeclaraBearer` continua passando).
-    - [ ] `springdoc.paths-to-match=/api/v1/**` continua valendo: rotas do painel e do portal não aparecem no `/api-docs`.
-    - [ ] As propriedades `springdoc.*` dos `application*.properties` (inclusive o de teste) continuam com efeito. Se alguma mudou de nome na 3.x, o nome é ajustado.
-    - [ ] README (tabela de tecnologias) com a versão nova, e Javadoc do `OpenApiConfig` com o caminho real do JSON (`/api-docs`, não `/v3/api-docs`).
-    - [ ] `cd agendamento-api && ./mvnw verify` passando, sem aviso novo de incompatibilidade do springdoc no log de inicialização dos testes
+    - [x] `springdoc-openapi-starter-webmvc-ui` na versão 3.0.3 no `pom.xml`.
+    - [x] `GET /swagger-ui.html` sem login chega à interface: redireciona para a página do Swagger UI, e essa página responde 200 com HTML (teste de integração seguindo o redirecionamento).
+    - [x] `GET /api-docs` sem login responde 200 com o OpenAPI listando os endpoints de `/api/v1/**` (ex.: `/api/v1/servicos` e `/api/v1/auth/login`) e o esquema `bearerAuth` (o teste atual `openApiDeclaraBearer` continua passando).
+    - [x] `springdoc.paths-to-match=/api/v1/**` continua valendo: rotas do painel e do portal não aparecem no `/api-docs`.
+    - [x] As propriedades `springdoc.*` dos `application*.properties` (inclusive o de teste) continuam com efeito. Se alguma mudou de nome na 3.x, o nome é ajustado.
+    - [x] README (tabela de tecnologias) com a versão nova, e Javadoc do `OpenApiConfig` com o caminho real do JSON (`/api-docs`, não `/v3/api-docs`).
+    - [x] `cd agendamento-api && ./mvnw verify` passando, sem aviso novo de incompatibilidade do springdoc no log de inicialização dos testes
   - Fora do escopo: subir o Spring Boot para 4.1/4.2 ou o springdoc para 3.1+; mudar as anotações de documentação dos controllers; a URL de produção fixa no `OpenApiConfig` (item de backlog: vir de variável de ambiente).

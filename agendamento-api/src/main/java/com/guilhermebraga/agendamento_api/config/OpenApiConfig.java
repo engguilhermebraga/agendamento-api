@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration;
  * Define metadados, servidores e informações da API que aparecem no Swagger UI.
  * 
  * Acesso: http://localhost:8081/swagger-ui.html
- * JSON: http://localhost:8081/v3/api-docs
+ * JSON: http://localhost:8081/api-docs (springdoc.api-docs.path)
  */
 @Configuration
 public class OpenApiConfig {

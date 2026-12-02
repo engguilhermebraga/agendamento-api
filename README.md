@@ -73,7 +73,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | JJWT | 0.12.3 | Tokens JWT para a API REST |
 | Thymeleaf | — | Templates HTML server-side |
 | Bootstrap | 5.3.3 | Estilização das interfaces |
-| SpringDoc OpenAPI | 2.8.6 | Documentação automática (Swagger UI) |
+| SpringDoc OpenAPI | 3.0.3 | Documentação automática (Swagger UI) |
 | H2 Database | — | Banco em memória (dev/testes) |
 | MySQL Connector | — | Driver para banco persistente (produção) |
 | Flyway | — | Migrações versionadas do esquema do banco |
