@@ -265,6 +265,10 @@ São duas cadeias de filtros do Spring Security (`SecurityConfig`):
 
 Ações que alteram dados (excluir, cancelar, sair) são sempre `POST` com token CSRF, nunca links `GET`. O console H2 só é liberado no perfil `dev`.
 
+Quando a sessão muda de dono (login no painel; no portal, login, cadastro com entrada automática, ativação da conta e saída), o id da sessão e o token CSRF são trocados: um formulário aberto antes não vale depois (volta com o aviso de sessão expirada), e qualquer página carregada depois funciona normalmente.
+
+Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só. Por isso, entrar, cadastrar-se, ativar a conta ou sair no portal também invalida um formulário do painel aberto antes em outra aba do mesmo navegador: o envio é recusado e leva à tela de login com o aviso de sessão expirada. O login do painel continua valendo, e basta recarregar a página do painel. O contrário também acontece: entrar no painel invalida formulários do portal abertos antes.
+
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).

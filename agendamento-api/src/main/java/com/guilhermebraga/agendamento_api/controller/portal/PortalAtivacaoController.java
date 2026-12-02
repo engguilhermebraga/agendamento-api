@@ -3,6 +3,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
+import com.guilhermebraga.agendamento_api.security.TrocaDeDonoDaSessao;
 import com.guilhermebraga.agendamento_api.service.AtivacaoPortalService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,6 +34,7 @@ public class PortalAtivacaoController {
 
     private final AtivacaoPortalService ativacaoPortalService;
     private final LimitesDoPortal limites;
+    private final TrocaDeDonoDaSessao trocaDeDonoDaSessao;
 
     /** O endereço desta página carrega o código: não pode ir para outros sites no cabeçalho Referer. */
     @ModelAttribute
@@ -93,8 +95,8 @@ public class PortalAtivacaoController {
             prepararFormulario(model, token, dono.get());
             return VIEW;
         }
-        // Mesmo cuidado do login: novo id de sessão e nada de outro cliente neste navegador
-        request.changeSessionId();
+        // Mesmo cuidado do login: novo id de sessão, novo token CSRF e nada de outro cliente neste navegador
+        trocaDeDonoDaSessao.trocar(request, response);
         session.removeAttribute(PortalHomeController.AGENDAMENTO_EM_ANDAMENTO);
         session.setAttribute("clienteLogado", cliente);
         redirect.addFlashAttribute("mensagemSucesso", "Senha criada! Bem-vindo(a), " + cliente.getNome() + ".");
