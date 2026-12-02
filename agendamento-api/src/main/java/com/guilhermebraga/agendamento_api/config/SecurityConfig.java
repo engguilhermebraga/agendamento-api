@@ -40,6 +40,11 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.HeaderWriter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -60,6 +65,7 @@ import java.util.List;
  *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403. Os dois no JSON
  *       de erro da API ({@link ErroJsonDaApi}).</li>
  *   <li>GET → ROLE_USER ou ROLE_ADMIN; POST/PUT/PATCH/DELETE → apenas ROLE_ADMIN.</li>
+ *   <li>Content-Security-Policy {@value #CSP_DA_API}: JSON não carrega nada.</li>
  * </ul>
  *
  * <h2>2. Painel e portal (todo o resto) — {@link #webFilterChain}</h2>
@@ -71,8 +77,10 @@ import java.util.List;
  *       sessão muda de dono: no painel pelo {@code formLogin}; no portal, que entra pelo
  *       controller, pela {@link TrocaDeDonoDaSessao}.</li>
  *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
- *       recursos estáticos e páginas de erro.</li>
- *   <li>Console H2 liberado (e fora do CSRF) só no perfil {@code dev}.</li>
+ *       recursos estáticos (inclusive o Bootstrap em {@code /webjars/**}) e páginas de erro.</li>
+ *   <li>Content-Security-Policy {@value #CSP_DA_WEB}: só roda script servido pelo próprio app,
+ *       então um script injetado numa página não executa. Ver {@link #politicaDeConteudoDaWeb}.</li>
+ *   <li>Console H2 liberado (e fora do CSRF e da CSP) só no perfil {@code dev}.</li>
  * </ul>
  *
  * @author Guilherme Braga
@@ -84,6 +92,27 @@ public class SecurityConfig {
     /** Mesmo critério do {@code H2ConsoleConfig}: perfil dev e spring.h2.console.enabled=true. */
     private static final Profiles PERFIL_H2_CONSOLE = Profiles.of("dev");
     private static final String URL_LOGIN_PAINEL = "/web/login";
+    private static final String CAMINHO_CONSOLE_H2 = "/h2-console/**";
+
+    /**
+     * Content-Security-Policy do painel, do portal, do Swagger UI e das páginas de erro.
+     * <ul>
+     *   <li>{@code script-src 'self'}: só arquivos do app; sem script embutido, atributo de evento
+     *       ({@code onclick}...) nem {@code eval}. O código das telas fica em {@code static/js/app.js}.</li>
+     *   <li>{@code style-src} com {@code 'unsafe-inline'}: os templates ainda têm estilos embutidos
+     *       (estilo não executa código); tirá-los é item de backlog.</li>
+     *   <li>{@code img-src data:}: ícones SVG embutidos no CSS do Bootstrap e do Swagger UI.</li>
+     *   <li>{@code form-action 'self'} e {@code base-uri 'self'}: um HTML injetado não consegue mandar
+     *       formulário para outro site nem trocar a base dos links.</li>
+     *   <li>{@code frame-ancestors 'self'}: o mesmo que o {@code X-Frame-Options: SAMEORIGIN}.</li>
+     * </ul>
+     * Fixa no código: é regra de segurança do app, não configuração de cada instalação.
+     */
+    static final String CSP_DA_WEB = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
+    /** Content-Security-Policy da API: as respostas são JSON e não carregam nada. */
+    static final String CSP_DA_API = "default-src 'none'; frame-ancestors 'none'";
 
     static boolean consoleH2Ativo(Environment environment) {
         return environment.acceptsProfiles(PERFIL_H2_CONSOLE)
@@ -106,6 +135,8 @@ public class SecurityConfig {
             // Não lê nem grava o SecurityContext na sessão HTTP: só o JWT da requisição autentica
             .securityContext(context -> context
                 .securityContextRepository(new RequestAttributeSecurityContextRepository()))
+            .headers(headers -> headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CSP_DA_API)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("USER", "ADMIN")
@@ -137,11 +168,12 @@ public class SecurityConfig {
                     .csrfTokenRequestHandler(csrfTokenRequestHandler);
                 if (h2Console) {
                     // O console H2 não envia o token CSRF nos formulários dele
-                    csrf.ignoringRequestMatchers("/h2-console/**");
+                    csrf.ignoringRequestMatchers(CAMINHO_CONSOLE_H2);
                 }
             })
             .headers(headers -> headers
-                .frameOptions(frame -> frame.sameOrigin()))
+                .frameOptions(frame -> frame.sameOrigin())
+                .addHeaderWriter(politicaDeConteudoDaWeb(h2Console)))
             .exceptionHandling(ex -> ex.accessDeniedHandler(SecurityConfig::tratarAcessoNegado))
             .authorizeHttpRequests(auth -> {
                 // Páginas de erro (inclui o despacho interno para /error após um sendError)
@@ -150,13 +182,15 @@ public class SecurityConfig {
 
                 // --- Login e recursos estáticos ---
                 auth.requestMatchers("/web/login", "/css/**", "/js/**", "/images/**", "/static/**", "/favicon.ico").permitAll();
+                // Bootstrap e Bootstrap Icons (WebJars), usados também nas telas sem login
+                auth.requestMatchers("/webjars/**").permitAll();
 
                 // --- Swagger UI e OpenAPI ---
                 auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**").permitAll();
 
                 // --- H2 Console (só no perfil dev) ---
                 if (h2Console) {
-                    auth.requestMatchers("/h2-console/**").permitAll();
+                    auth.requestMatchers(CAMINHO_CONSOLE_H2).permitAll();
                 }
 
                 // --- Portal do cliente (sessão própria) ---
@@ -179,6 +213,20 @@ public class SecurityConfig {
                 .logoutSuccessUrl("/web/login?logout"));
 
         return http.build();
+    }
+
+    /**
+     * Escreve o {@link #CSP_DA_WEB} em toda resposta da cadeia web. Com o console H2 ligado (perfil
+     * {@code dev}), {@code /h2-console/**} fica de fora: o console usa script embutido e frames e não
+     * abriria com a política. Desligado, a política vale também nesse caminho.
+     */
+    static HeaderWriter politicaDeConteudoDaWeb(boolean h2Console) {
+        HeaderWriter csp = new ContentSecurityPolicyHeaderWriter(CSP_DA_WEB);
+        if (!h2Console) {
+            return csp;
+        }
+        return new DelegatingRequestMatcherHeaderWriter(
+                new NegatedRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(CAMINHO_CONSOLE_H2)), csp);
     }
 
     /**

@@ -49,7 +49,8 @@
                   method="post">
                 <div class="mb-3">
                     <label for="novoStatus" class="form-label fw-semibold">Novo status</label>
-                    <select id="novoStatus" name="novoStatus" class="form-select" required>
+                    <select id="novoStatus" name="novoStatus" class="form-select" required
+                            data-aviso="avisoCancel" data-aviso-valor="CANCELADO">
                         <option value="">— Selecione —</option>
                         <option th:each="t : ${transicoes}"
                                 th:value="${t.name()}"
@@ -75,18 +76,5 @@
 
 </div>
 
-<script>
-    var sel = document.getElementById('novoStatus');
-    if (sel) {
-        sel.addEventListener('change', function () {
-            var aviso = document.getElementById('avisoCancel');
-            if (this.value === 'CANCELADO') {
-                aviso.classList.remove('d-none');
-            } else {
-                aviso.classList.add('d-none');
-            }
-        });
-    }
-</script>
 </body>
 </html>

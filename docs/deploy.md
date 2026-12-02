@@ -95,8 +95,9 @@ docker compose logs -f app
 Troque `<dominio>` pelo seu endereço.
 
 - `dig +short AAAA <dominio>` não devolve nada (só IPv4; veja o passo 1.4).
-- `curl -sI https://<dominio>/web/login` responde `200` com `strict-transport-security` e um
-  `set-cookie: JSESSIONID=...; Secure; HttpOnly`.
+- `curl -sI https://<dominio>/web/login` responde `200` com `strict-transport-security`, um
+  `content-security-policy: default-src 'self'; script-src 'self'; ...` e um
+  `set-cookie: JSESSIONID=...; Secure; HttpOnly; SameSite=Lax`.
 - `curl -sI http://<dominio>/web/login` redireciona (`308`) para `https://`.
 - `curl -m 5 http://<dominio>:8081/web/login` não responde: o app só é alcançado pelo Caddy.
 - `GET https://<dominio>/api/v1/servicos` sem token responde `401` em JSON, e `/h2-console` não abre.

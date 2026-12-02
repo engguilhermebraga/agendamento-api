@@ -98,7 +98,7 @@
                             <!-- Deletar: formulário inline POST, sem dependência de JS/Bootstrap -->
                             <form th:action="@{/web/agendamentos/deletar/{id}(id=${a.id})}"
                                   method="post" class="d-inline"
-                                  onsubmit="return confirm('Confirmar exclusão? Esta ação não pode ser desfeita.')">
+                                  data-confirmar="Confirmar exclusão? Esta ação não pode ser desfeita.">
                                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Deletar">
                                     <i class="bi bi-trash"></i>
                                 </button>

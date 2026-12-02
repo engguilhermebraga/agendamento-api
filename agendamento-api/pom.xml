@@ -56,6 +56,26 @@
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
 
+        <!-- ===== BOOTSTRAP E BOOTSTRAP ICONS (servidos pelo próprio app em /webjars/**) ===== -->
+        <!-- Sem CDN: a Content-Security-Policy só libera arquivos do próprio domínio. A versão fica só aqui:
+             com o webjars-locator-lite, os templates usam caminhos sem versão,
+             ex.: @{/webjars/bootstrap/dist/css/bootstrap.min.css} -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>bootstrap</artifactId>
+            <version>5.3.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>bootstrap-icons</artifactId>
+            <version>1.11.3</version>
+        </dependency>
+        <!-- Resolve os caminhos sem versão (versão do BOM do Spring Boot; o springdoc também usa) -->
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>webjars-locator-lite</artifactId>
+        </dependency>
+
         <!-- ===== SPRING SECURITY (autenticação e autorização) ===== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
