@@ -65,6 +65,8 @@ import java.util.List;
  *   <li>Sem token ou com token inválido → 401; sem o papel exigido → 403. Os dois no JSON
  *       de erro da API ({@link ErroJsonDaApi}).</li>
  *   <li>GET → ROLE_USER ou ROLE_ADMIN; POST/PUT/PATCH/DELETE → apenas ROLE_ADMIN.</li>
+ *   <li>CORS pelas origens de {@code app.cors.allowed-origins} ({@link #corsConfigurationSource}):
+ *       só a API aceita chamadas de outros sites pelo navegador.</li>
  *   <li>Content-Security-Policy {@value #CSP_DA_API}: JSON não carrega nada.</li>
  * </ul>
  *
@@ -76,6 +78,7 @@ import java.util.List;
  *       {@code _csrf} automaticamente; POST sem o token → 403. O token é trocado quando a
  *       sessão muda de dono: no painel pelo {@code formLogin}; no portal, que entra pelo
  *       controller, pela {@link TrocaDeDonoDaSessao}.</li>
+ *   <li>Sem CORS: painel, portal e o OpenAPI ({@code /api-docs}) são do próprio site. Ver {@link #webFilterChain}.</li>
  *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
  *       recursos estáticos (inclusive o Bootstrap em {@code /webjars/**}) e páginas de erro.</li>
  *   <li>Content-Security-Policy {@value #CSP_DA_WEB}: só roda script servido pelo próprio app,
@@ -162,6 +165,13 @@ public class SecurityConfig {
         boolean h2Console = consoleH2Ativo(environment);
 
         http
+            // Sem CORS no painel e no portal. Com o bean corsConfigurationSource, o Spring Security
+            // aplicaria o CORS da API a esta cadeia também, e isso causava dois problemas:
+            // - a página de ativação usa Referrer-Policy: no-referrer, então o navegador manda Origin: null
+            //   no POST, e o CORS recusava com 403 antes do CSRF (o cliente não conseguia criar a senha);
+            // - as origens da API ganhavam Access-Control-Allow-Origin com credenciais nas páginas do painel.
+            // Os formulários continuam protegidos pelo token CSRF e pelo cookie de sessão SameSite=Lax.
+            .cors(cors -> cors.disable())
             .csrf(csrf -> {
                 // Os mesmos objetos que a TrocaDeDonoDaSessao usa para renovar o token no portal
                 csrf.csrfTokenRepository(csrfTokenRepository)
@@ -316,7 +326,9 @@ public class SecurityConfig {
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
+        // Só em /api/**: uma cadeia nova que herde o .cors() deste bean não libera origens com credenciais
+        // fora da API (painel, portal e /api-docs ficam sem CORS; ver webFilterChain)
+        source.registerCorsConfiguration("/api/**", config);
         return source;
     }
 

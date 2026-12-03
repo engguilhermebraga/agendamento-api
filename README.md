@@ -471,6 +471,7 @@ CORS é a regra do navegador que decide se um site em outro domínio (ex.: um fr
 - No perfil `prod`, sem a variável, **nenhuma origem externa é liberada**: o navegador bloqueia chamadas de outros sites. Ferramentas como `curl` e Postman não passam por CORS e continuam funcionando.
 - No perfil `dev`, sem a variável, vale `http://localhost:3000`.
 - `*` é recusado na inicialização: as credenciais são liberadas no CORS, e um curinga deixaria qualquer site chamar a API em nome do usuário.
+- O CORS vale só para `/api/**`. Painel, portal e o documento OpenAPI (`/api-docs`) não mandam cabeçalhos de CORS, nem para as origens listadas: um script de outro site não consegue ler essas respostas. Um formulário vindo de outro site é barrado pelo token CSRF e pelo cookie de sessão `SameSite=Lax`, e não pelo CORS. Por isso a ativação de conta do portal funciona mesmo com o navegador mandando `Origin: null` (a página usa `Referrer-Policy: no-referrer` para o link não vazar). O Swagger UI do próprio app não é afetado; um front em outro domínio que precise do OpenAPI deve buscá-lo pelo servidor dele.
 
 ### Limite de tentativas no login da equipe
 
