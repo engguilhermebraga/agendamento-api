@@ -66,7 +66,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | Tecnologia | Versão | Papel |
 |---|---|---|
 | Java | 21 (LTS) | Linguagem principal |
-| Spring Boot | 4.0.5 | Framework base + servidor embutido |
+| Spring Boot | 4.0.10 | Framework base + servidor embutido |
 | Spring Web MVC | — | Camada REST e MVC |
 | Spring Data JPA + Hibernate | — | Persistência e ORM |
 | Spring Security | — | Autenticação e autorização |
