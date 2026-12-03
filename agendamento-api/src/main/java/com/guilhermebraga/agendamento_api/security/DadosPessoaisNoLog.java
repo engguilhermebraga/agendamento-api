@@ -4,11 +4,13 @@ package com.guilhermebraga.agendamento_api.security;
  * Máscaras para escrever dados pessoais no log sem o valor completo (LGPD).
  * <p>
  * O log continua útil para entender o que aconteceu (qual cadastro conflitou, de que domínio veio o
- * e-mail), mas quem lê o arquivo de log não consegue reconstruir o CPF ou o e-mail de ninguém.
- * Quando o registro já tem id, prefira logar só o id.
+ * e-mail), sem o CPF nem o e-mail completos. O domínio do e-mail aparece inteiro: num domínio
+ * pessoal ou de uma empresa pequena, ele ainda pode apontar quem é a pessoa. Quando o registro já
+ * tem id, prefira logar só o id.
  * <p>
- * Caracteres de controle (quebra de linha, tab) viram {@code ?}: um valor digitado não consegue
- * forjar uma linha falsa no log.
+ * Caracteres de controle, separadores de linha do Unicode e caracteres invisíveis de formatação
+ * (quebra de linha, tab, U+2028, inversão de direção do texto) viram {@code ?}: um valor digitado
+ * não consegue forjar uma linha falsa no log nem disfarçar o texto.
  */
 public final class DadosPessoaisNoLog {
 
@@ -44,6 +46,6 @@ public final class DadosPessoaisNoLog {
     }
 
     private static String semControle(String texto) {
-        return texto.replaceAll("\\p{Cntrl}", "?");
+        return texto.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
     }
 }

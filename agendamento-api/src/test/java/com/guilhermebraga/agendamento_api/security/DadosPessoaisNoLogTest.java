@@ -68,6 +68,18 @@ class DadosPessoaisNoLogTest {
         }
 
         @Test
+        @DisplayName("separadores de linha do Unicode e inversão de direção do texto viram ?")
+        void semSeparadoresDoUnicode() {
+            // U+0085 (próxima linha), U+2028 e U+2029 (separadores): o @Email aceita, e há leitor de log que quebra a linha
+            assertThat(DadosPessoaisNoLog.email("\u0085x@teste.com")).isEqualTo("?***@teste.com");
+            assertThat(DadosPessoaisNoLog.email("\u2028x@teste.com")).isEqualTo("?***@teste.com");
+            assertThat(DadosPessoaisNoLog.email("\u2029x@teste.com")).isEqualTo("?***@teste.com");
+            // U+202E inverte a direção do texto que vem depois (disfarça o que aparece na tela)
+            assertThat(DadosPessoaisNoLog.email("\u202Ex@teste.com")).isEqualTo("?***@teste.com");
+            assertThat(DadosPessoaisNoLog.cpf("123456789\u2028\u0085")).isEqualTo("*********??");
+        }
+
+        @Test
         @DisplayName("quebra de linha e tab viram ? (não forjam linha no log)")
         void semCaracteresDeControle() {
             assertThat(DadosPessoaisNoLog.email("\nab@teste.com\r\n2026-12-02 INFO falso\t"))

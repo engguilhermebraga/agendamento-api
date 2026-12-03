@@ -17,6 +17,8 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +39,7 @@ import java.util.stream.Collectors;
  */
 @Controller
 @RequestMapping("/portal")
+@Slf4j
 @RequiredArgsConstructor
 public class PortalHomeController {
 
@@ -191,6 +194,14 @@ public class PortalHomeController {
             // E-mail ou CPF já existente: mensagem genérica (ClienteService.CADASTRO_RECUSADO_NO_PORTAL),
             // sem o dado digitado. Conta no limite por IP: não chama cadastroComErroDeDigitacao
             model.addAttribute("mensagemErro", e.getMessage());
+            return "portal/cadastro";
+        } catch (DataIntegrityViolationException e) {
+            // Dois cadastros com o mesmo e-mail ou CPF ao mesmo tempo: os dois passam pela checagem e o
+            // banco recusa o segundo. Mesma resposta do duplicado; a mensagem do banco traz o valor
+            // duplicado, por isso só o tipo do erro vai para o log (o detalhe, em DEBUG)
+            log.warn("Cadastro pelo portal recusado pelo banco ({})", e.getMostSpecificCause().getClass().getSimpleName());
+            log.debug("Detalhe da violação de integridade", e);
+            model.addAttribute("mensagemErro", ClienteService.CADASTRO_RECUSADO_NO_PORTAL);
             return "portal/cadastro";
         }
     }
