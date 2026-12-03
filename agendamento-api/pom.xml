@@ -68,7 +68,7 @@
         <dependency>
             <groupId>org.webjars.npm</groupId>
             <artifactId>bootstrap-icons</artifactId>
-            <version>1.11.3</version>
+            <version>1.13.2</version>
         </dependency>
         <!-- Resolve os caminhos sem versão (versão do BOM do Spring Boot; o springdoc também usa) -->
         <dependency>
