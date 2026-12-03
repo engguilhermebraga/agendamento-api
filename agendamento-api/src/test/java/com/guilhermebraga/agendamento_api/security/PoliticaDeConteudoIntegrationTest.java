@@ -13,8 +13,11 @@ import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -69,35 +72,52 @@ class PoliticaDeConteudoIntegrationTest {
         return new String(res.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
     }
 
+    /**
+     * Versão do WebJar no classpath (a do {@code pom.xml}), lida do {@code pom.properties} dele.
+     * O teste confere o arquivo servido contra ela, e não contra um número fixo: assim um PR do
+     * Dependabot que atualize o Bootstrap não quebra o teste, e um arquivo de outra versão ainda falha.
+     */
+    private static String versaoDoWebJar(String artefato) throws IOException {
+        String caminho = "META-INF/maven/org.webjars.npm/" + artefato + "/pom.properties";
+        try (InputStream entrada = PoliticaDeConteudoIntegrationTest.class.getClassLoader().getResourceAsStream(caminho)) {
+            assertThat(entrada).as(caminho).isNotNull();
+            Properties propriedades = new Properties();
+            propriedades.load(entrada);
+            return propriedades.getProperty("version");
+        }
+    }
+
     @Nested
     @DisplayName("WebJars e app.js: servidos pelo app, sem login")
     class ArquivosDoApp {
 
         @Test
-        @DisplayName("CSS e JS do Bootstrap 5.3.3 por caminho sem versão → 200 sem login")
+        @DisplayName("CSS e JS do Bootstrap por caminho sem versão → 200 sem login, na versão do WebJar do pom")
         void bootstrap() throws Exception {
             MvcResult css = mockMvc.perform(get("/webjars/bootstrap/dist/css/bootstrap.min.css"))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith("text/css"))
                     .andExpect(cspDaWeb())
                     .andReturn();
-            assertThat(corpo(css)).as("versão do WebJar").contains("Bootstrap  v5.3.3");
+            String versao = versaoDoWebJar("bootstrap");
+            assertThat(versao).as("linha do Bootstrap usada pelos templates").startsWith("5.");
+            assertThat(corpo(css)).as("versão do WebJar").contains("Bootstrap  v" + versao);
 
             MvcResult js = mockMvc.perform(get("/webjars/bootstrap/dist/js/bootstrap.bundle.min.js"))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith("text/javascript"))
                     .andReturn();
-            assertThat(corpo(js)).contains("Bootstrap v5.3.3");
+            assertThat(corpo(js)).contains("Bootstrap v" + versao);
         }
 
         @Test
-        @DisplayName("CSS e fonte woff2 do Bootstrap Icons 1.11.3 → 200 sem login")
+        @DisplayName("CSS e fonte woff2 do Bootstrap Icons → 200 sem login, na versão do WebJar do pom")
         void bootstrapIcons() throws Exception {
             MvcResult css = mockMvc.perform(get("/webjars/bootstrap-icons/font/bootstrap-icons.min.css"))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith("text/css"))
                     .andReturn();
-            assertThat(corpo(css)).contains("Bootstrap Icons v1.11.3")
+            assertThat(corpo(css)).contains("Bootstrap Icons v" + versaoDoWebJar("bootstrap-icons"))
                     .as("a fonte é relativa ao CSS, também em /webjars").contains("fonts/bootstrap-icons.woff2");
 
             mockMvc.perform(get("/webjars/bootstrap-icons/font/fonts/bootstrap-icons.woff2"))

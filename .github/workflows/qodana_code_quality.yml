@@ -13,6 +13,9 @@ on:
 
 jobs:
   qodana:
+    # PRs do Dependabot não recebem os secrets (QODANA_TOKEN) nem token com escrita: o job falharia.
+    # As atualizações dele passam pelo CI (build, testes e imagem), que roda normalmente.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write

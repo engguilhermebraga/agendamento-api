@@ -1,9 +1,13 @@
-# Dependabot: abre PRs de atualização das dependências toda segunda-feira.
-# Os alertas de vulnerabilidade (e os PRs de correção de segurança, se ligados em
-# Settings → Code security) não dependem deste arquivo e chegam assim que a falha é publicada.
+# Dependabot: abre PRs de atualização das bibliotecas Java e das Actions toda segunda-feira.
+# Os alertas de vulnerabilidade chegam assim que a falha é publicada. Os PRs de correção de segurança
+# (se ligados em Settings → Code security) seguem as regras de "ignore" e "commit-message" daqui.
 #
 # As versões de correção (patch) vêm juntas num PR por ecossistema, para não encher a fila.
 # Minor e major vêm uma por PR, porque podem mudar comportamento (ex.: Spring Boot 4.1 ou 5).
+#
+# Imagens Docker (eclipse-temurin:21-jre, mysql:8.4, caddy:2) ficam de fora: as tags acompanham a
+# linha e recebem as correções sozinhas; basta montar com --pull (ver docs/deploy.md, "Atualizar as
+# imagens base"). O Dependabot só proporia trocar de linha (Java 25, MySQL 9), o que é decisão do projeto.
 version: 2
 updates:
   # Bibliotecas Java (pom.xml)
@@ -20,44 +24,16 @@ updates:
         update-types: [patch]
     ignore:
       # O springdoc acompanha a linha do Spring Boot (3.0.x = Boot 4.0, 3.1.x = Boot 4.1).
-      # O Dependabot só traz as correções dele; ao trocar a linha do Boot, suba o springdoc à mão no mesmo PR
+      # O Dependabot só traz as correções dele; ao trocar a linha do Boot, suba o springdoc à mão no mesmo PR.
+      # Uma falha de segurança corrigida só numa linha nova também não vira PR: o alerta avisa, e a troca é manual.
       - dependency-name: "org.springdoc:*"
         update-types: [version-update:semver-minor, version-update:semver-major]
     commit-message:
-      prefix: build
+      prefix: fix
       include: scope
 
-  # Imagem base do app (Dockerfile). O Java 21 (LTS) é escolha do projeto: só atualiza dentro dele.
-  - package-ecosystem: docker
-    directory: /agendamento-api
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: America/Sao_Paulo
-    ignore:
-      - dependency-name: eclipse-temurin
-        update-types: [version-update:semver-major]
-    commit-message:
-      prefix: build
-      include: scope
-
-  # MySQL e Caddy dos composes. O MySQL fica na linha 8.4 (LTS); a 9.x é a linha de inovação.
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: America/Sao_Paulo
-    ignore:
-      - dependency-name: mysql
-        update-types: [version-update:semver-major]
-    commit-message:
-      prefix: build
-      include: scope
-
-  # Actions dos workflows do CI
+  # Actions dos workflows do CI. O qodana-action usa versão por ano (v2025.3 → v2026.1 é major, vem em PR
+  # separado): ao subir a action, suba junto o linter do qodana.yaml.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -68,6 +44,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        update-types: [minor, patch]
     commit-message:
       prefix: ci
       include: scope
