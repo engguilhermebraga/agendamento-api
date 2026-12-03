@@ -8,6 +8,7 @@ import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.mapper.ClienteMapper;
 import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.repository.ClienteRepository;
+import com.guilhermebraga.agendamento_api.security.DadosPessoaisNoLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
@@ -20,6 +21,7 @@ import java.util.List;
 /**
  * Camada de serviço com as regras de negócio do Cliente.
  * Valida duplicidade de CPF e e-mail antes de persistir.
+ * Os logs não levam CPF nem e-mail completos: só mascarados ({@link DadosPessoaisNoLog}) ou o id.
  *
  * @author Guilherme Braga
  */
@@ -47,25 +49,27 @@ public class ClienteService {
      */
     @Transactional
     public ClienteResponse criar(ClienteRequest request) {
-        log.info("Criando cliente: {}", request.getEmail());
+        log.info("Criando cliente: {}", DadosPessoaisNoLog.email(request.getEmail()));
 
         // Verifica duplicidade de e-mail
         if (clienteRepository.findByEmail(request.getEmail()).isPresent()) {
-            log.warn("Tentativa de cadastro duplicado de cliente — e-mail já existe: {}", request.getEmail());
+            log.warn("Tentativa de cadastro duplicado de cliente — e-mail já existe: {}",
+                    DadosPessoaisNoLog.email(request.getEmail()));
             throw new BusinessException(
                     "Já existe um cliente cadastrado com o e-mail: " + request.getEmail());
         }
 
         // Verifica duplicidade de CPF
         if (clienteRepository.findByCpf(request.getCpf()).isPresent()) {
-            log.warn("Tentativa de cadastro duplicado de cliente — CPF já existe: {}", request.getCpf());
+            log.warn("Tentativa de cadastro duplicado de cliente — CPF já existe: {}",
+                    DadosPessoaisNoLog.cpf(request.getCpf()));
             throw new BusinessException(
                     "Já existe um cliente cadastrado com o CPF: " + request.getCpf());
         }
 
         Cliente cliente = clienteMapper.toEntity(request);
         Cliente salvo = clienteRepository.save(cliente);
-        log.info("Cliente criado com sucesso: id={}, email={}", salvo.getId(), salvo.getEmail());
+        log.info("Cliente criado com sucesso: id={}", salvo.getId());
         return clienteMapper.toResponse(salvo);
     }
 
@@ -99,14 +103,14 @@ public class ClienteService {
 
         // Verifica se outro cliente já usa o novo e-mail
         if (clienteRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
-            log.warn("Atualização de cliente id={} bloqueada — e-mail em uso: {}", id, request.getEmail());
+            log.warn("Atualização de cliente id={} bloqueada — e-mail em uso por outro cliente", id);
             throw new BusinessException(
                     "Já existe outro cliente com o e-mail: " + request.getEmail());
         }
 
         // Verifica se outro cliente já usa o novo CPF
         if (clienteRepository.existsByCpfAndIdNot(request.getCpf(), id)) {
-            log.warn("Atualização de cliente id={} bloqueada — CPF em uso: {}", id, request.getCpf());
+            log.warn("Atualização de cliente id={} bloqueada — CPF em uso por outro cliente", id);
             throw new BusinessException(
                     "Já existe outro cliente com o CPF: " + request.getCpf());
         }
@@ -144,18 +148,18 @@ public class ClienteService {
      * Cadastra um novo cliente a partir dos dados básicos (usado no portal).
      * Recebe a senha em texto claro e a armazena hasheada com BCrypt.
      * E-mail ou CPF já existente: {@link #CADASTRO_RECUSADO_NO_PORTAL}, igual para os dois casos;
-     * o log registra qual conflitou, com o CPF mascarado.
+     * o log registra qual conflitou, com o e-mail ou o CPF mascarado.
      */
     @Transactional
     public Cliente criarPeloPortal(String nome, String email, String telefone, String cpf, String senha) {
 
         if (clienteRepository.findByEmail(email).isPresent()) {
-            log.warn("Cadastro pelo portal recusado — e-mail já cadastrado: {}", email);
+            log.warn("Cadastro pelo portal recusado — e-mail já cadastrado: {}", DadosPessoaisNoLog.email(email));
             throw new BusinessException(CADASTRO_RECUSADO_NO_PORTAL);
         }
 
         if (clienteRepository.findByCpf(cpf).isPresent()) {
-            log.warn("Cadastro pelo portal recusado — CPF já cadastrado: {}", mascararCpf(cpf));
+            log.warn("Cadastro pelo portal recusado — CPF já cadastrado: {}", DadosPessoaisNoLog.cpf(cpf));
             throw new BusinessException(CADASTRO_RECUSADO_NO_PORTAL);
         }
 
@@ -168,14 +172,6 @@ public class ClienteService {
                 .build();
 
         return clienteRepository.save(cliente);
-    }
-
-    /** CPF para o log: só os 2 últimos dígitos ({@code 12345678900} vira {@code *********00}). */
-    static String mascararCpf(String cpf) {
-        if (cpf == null || cpf.length() <= 2) {
-            return "***";
-        }
-        return "*".repeat(cpf.length() - 2) + cpf.substring(cpf.length() - 2);
     }
 
     /**

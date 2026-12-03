@@ -8,6 +8,7 @@ import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.repository.AgendamentoRepository;
 import com.guilhermebraga.agendamento_api.mapper.ProfissionalMapper;
 import com.guilhermebraga.agendamento_api.repository.ProfissionalRepository;
+import com.guilhermebraga.agendamento_api.security.DadosPessoaisNoLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.List;
 /**
  * Camada de serviço com as regras de negócio do Profissional.
  * Valida duplicidade de e-mail antes de persistir.
+ * Os logs não levam o e-mail completo: só mascarado ({@link DadosPessoaisNoLog}) ou o id.
  *
  * @author Guilherme Braga
  */
@@ -35,19 +37,20 @@ public class ProfissionalService {
      */
     @Transactional
     public ProfissionalResponse criar(ProfissionalRequest request) {
-        log.info("Criando profissional: {}", request.getEmail());
+        log.info("Criando profissional: {}", DadosPessoaisNoLog.email(request.getEmail()));
         validarExpediente(request);
 
         // Verifica duplicidade de e-mail
         if (profissionalRepository.findByEmail(request.getEmail()).isPresent()) {
-            log.warn("Tentativa de cadastro duplicado de profissional — e-mail já existe: {}", request.getEmail());
+            log.warn("Tentativa de cadastro duplicado de profissional — e-mail já existe: {}",
+                    DadosPessoaisNoLog.email(request.getEmail()));
             throw new BusinessException(
                     "Já existe um profissional cadastrado com o e-mail: " + request.getEmail());
         }
 
         Profissional profissional = profissionalMapper.toEntity(request);
         Profissional salvo = profissionalRepository.save(profissional);
-        log.info("Profissional criado com sucesso: id={}, email={}", salvo.getId(), salvo.getEmail());
+        log.info("Profissional criado com sucesso: id={}", salvo.getId());
         return profissionalMapper.toResponse(salvo);
     }
 
@@ -82,7 +85,7 @@ public class ProfissionalService {
 
         // Verifica se outro profissional já usa o novo e-mail
         if (profissionalRepository.existsByEmailAndIdNot(request.getEmail(), id)) {
-            log.warn("Atualização de profissional id={} bloqueada — e-mail em uso: {}", id, request.getEmail());
+            log.warn("Atualização de profissional id={} bloqueada — e-mail em uso por outro profissional", id);
             throw new BusinessException(
                     "Já existe outro profissional com o e-mail: " + request.getEmail());
         }

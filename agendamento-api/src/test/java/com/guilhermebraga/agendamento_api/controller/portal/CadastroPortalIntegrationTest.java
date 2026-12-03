@@ -96,13 +96,14 @@ class CadastroPortalIntegrationTest {
         assertThat(sessao.getAttribute("clienteLogado")).as("recusado não entra").isNull();
         assertThat(clienteRepository.findByCpf("70000000088")).isEmpty();
         assertThat(saida.getAll().substring(inicioDoLog))
-                .contains("Cadastro pelo portal recusado — e-mail já cadastrado");
+                .contains("Cadastro pelo portal recusado — e-mail já cadastrado: e***@teste.com")
+                .doesNotContain(EMAIL_EXISTENTE);
     }
 
     @Test
     @DisplayName("portal: CPF já cadastrado mostra a mesma mensagem, sem o CPF nem o e-mail; o log registra com o CPF mascarado")
     void cpfDuplicadoNoPortal(CapturedOutput saida) throws Exception {
-        // Só o log deste teste: os testes da API e do painel abaixo registram o CPF (comportamento atual deles)
+        // Só o log deste teste (os outros também passam pelo cadastro)
         int inicioDoLog = saida.getAll().length();
         MockHttpSession sessao = new MockHttpSession();
         cadastroNoPortal("10.2.0.2", "novo.portal@teste.com", CPF_EXISTENTE, sessao)
