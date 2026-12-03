@@ -1,0 +1,73 @@
+# Dependabot: abre PRs de atualização das dependências toda segunda-feira.
+# Os alertas de vulnerabilidade (e os PRs de correção de segurança, se ligados em
+# Settings → Code security) não dependem deste arquivo e chegam assim que a falha é publicada.
+#
+# As versões de correção (patch) vêm juntas num PR por ecossistema, para não encher a fila.
+# Minor e major vêm uma por PR, porque podem mudar comportamento (ex.: Spring Boot 4.1 ou 5).
+version: 2
+updates:
+  # Bibliotecas Java (pom.xml)
+  - package-ecosystem: maven
+    directory: /agendamento-api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      maven-patch:
+        update-types: [patch]
+    ignore:
+      # O springdoc acompanha a linha do Spring Boot (3.0.x = Boot 4.0, 3.1.x = Boot 4.1).
+      # O Dependabot só traz as correções dele; ao trocar a linha do Boot, suba o springdoc à mão no mesmo PR
+      - dependency-name: "org.springdoc:*"
+        update-types: [version-update:semver-minor, version-update:semver-major]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Imagem base do app (Dockerfile). O Java 21 (LTS) é escolha do projeto: só atualiza dentro dele.
+  - package-ecosystem: docker
+    directory: /agendamento-api
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # MySQL e Caddy dos composes. O MySQL fica na linha 8.4 (LTS); a 9.x é a linha de inovação.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    ignore:
+      - dependency-name: mysql
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Actions dos workflows do CI
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+      include: scope
