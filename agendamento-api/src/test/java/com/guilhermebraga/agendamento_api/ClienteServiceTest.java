@@ -190,13 +190,7 @@ class ClienteServiceTest {
         verify(clienteRepository, never()).save(any());
     }
 
-    @Test
-    @DisplayName("mascararCpf deixa só os 2 últimos dígitos e não quebra com valor curto ou nulo")
-    void mascararCpfDeixaSoOsDoisUltimosDigitos() {
-        assertThat(ClienteService.mascararCpf("12345678900")).isEqualTo("*********00");
-        assertThat(ClienteService.mascararCpf("12")).isEqualTo("***");
-        assertThat(ClienteService.mascararCpf(null)).isEqualTo("***");
-    }
+    // A máscara do CPF no log saiu daqui para DadosPessoaisNoLog: teste em DadosPessoaisNoLogTest.
 
     // ================================================================
     // LISTAR TODOS

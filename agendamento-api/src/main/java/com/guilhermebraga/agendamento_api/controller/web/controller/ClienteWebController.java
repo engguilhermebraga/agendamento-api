@@ -11,6 +11,7 @@ import com.guilhermebraga.agendamento_api.service.ClienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -61,6 +62,9 @@ public class ClienteWebController {
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Cliente cadastrado com sucesso!");
         } catch (BusinessException e) {
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
+        } catch (DataIntegrityViolationException e) {
+            AcaoDoPainel.registrarConflito(log, e);
+            redirectAttributes.addFlashAttribute("mensagemErro", AcaoDoPainel.MENSAGEM_CONFLITO);
         } catch (Exception e) {
             log.error("Erro ao salvar cliente", e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado ao salvar cliente.");
@@ -143,6 +147,9 @@ public class ClienteWebController {
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Cliente atualizado com sucesso!");
         } catch (BusinessException | ResourceNotFoundException e) {
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
+        } catch (DataIntegrityViolationException e) {
+            AcaoDoPainel.registrarConflito(log, e);
+            redirectAttributes.addFlashAttribute("mensagemErro", AcaoDoPainel.MENSAGEM_CONFLITO);
         } catch (Exception e) {
             log.error("Erro ao atualizar cliente id={}", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado ao atualizar cliente.");
