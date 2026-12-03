@@ -82,6 +82,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | JUnit 5 + Mockito | — | Testes unitários e de integração |
 | Maven | 3.9.x | Build e dependências |
 | GitHub Actions + Qodana | — | CI e análise estática de qualidade |
+| gitleaks | 8.30.1 | Procura senhas, chaves e tokens no histórico do Git em todo PR |
 
 ---
 
@@ -276,6 +277,13 @@ Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só.
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
+
+**Segredos fora do repositório.** Senhas, chaves e tokens só entram por variável de ambiente. Em todo PR, o CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) no histórico inteiro que vai para a `main` (job "Segredos no histórico (gitleaks)" do `ci.yml`): se algum commit trouxer algo com cara de senha, chave ou token, o check falha, e o log mostra o arquivo, a linha e o commit, com o valor trocado por `REDACTED`. Ocorrências já conferidas que não são segredo (tokens de exemplo cortados, as senhas de demonstração do perfil `dev` nos documentos do TCC) ficam no `.gitleaksignore`, uma por linha e com o motivo; uma ocorrência nova continua sendo apontada. Se aparecer um segredo de verdade, revogue-o (troque a senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico. O mesmo scan roda na máquina, na raiz do repositório:
+
+```bash
+docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+  git . --redact --verbose --no-banner --log-opts="--full-history HEAD"
+```
 
 ---
 

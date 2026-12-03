@@ -1,0 +1,23 @@
+# Falsos positivos do gitleaks já conferidos (gate de segurança A4, 03/12/2026).
+# Cada linha é a impressão digital de UMA ocorrência: commit:arquivo:regra:linha.
+# Uma ocorrência nova (em outro commit, arquivo ou linha) continua sendo apontada pelo CI.
+#
+# Só entra aqui o que não é segredo, com o motivo no comentário. Se o gitleaks achar um
+# segredo de verdade, revogue-o (troque a senha ou a chave): apagar o arquivo não basta,
+# porque o valor continua no histórico do Git.
+
+# docs do TCC (#16): JWT de exemplo com a assinatura escrita à mão ("ASSINATURA_HS512"), vencido em 2024.
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:jwt:138
+
+# docs do TCC (#16): curl com as senhas de demonstração do perfil dev (o prod as recusa na inicialização).
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:curl-auth-user:1163
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:curl-auth-user:1282
+
+# docs do TCC (#16): token de exemplo cortado (só o cabeçalho, "eyJ...").
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-diagramas-guia.md:generic-api-key:268
+
+# .env.example (#48): JWT_SECRET vazio; a regra junta a linha seguinte e lê a expiração (86400000) como chave.
+0f8ea3de1d577b8776f440d4c2745017c05a4745:.env.example:generic-api-key:14
+
+# README (#58): token de exemplo cortado (só o cabeçalho, "eyJ...").
+52377758b1a9e380db75ed779c374373db0f48b4:README.md:generic-api-key:241
