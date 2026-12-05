@@ -45,7 +45,11 @@ public final class DadosPessoaisNoLog {
         return semControle(inicio + OCULTO + email.substring(arroba));
     }
 
-    private static String semControle(String texto) {
+    /**
+     * Texto livre com os caracteres de controle e invisíveis trocados por {@code ?} (ver acima), para
+     * um valor não forjar uma linha falsa no log. Não mascara: use só com o que não é dado pessoal.
+     */
+    public static String semControle(String texto) {
         return texto.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
     }
 }

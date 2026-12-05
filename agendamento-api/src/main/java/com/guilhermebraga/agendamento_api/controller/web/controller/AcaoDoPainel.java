@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
  *   <li>qualquer outra exceção mostra uma mensagem genérica e vai inteira para o log
  *       (a mensagem interna pode trazer SQL ou nomes de tabelas).</li>
  * </ul>
+ * Toda tentativa, aceita ou recusada, também gera a linha da trilha de auditoria ({@link AuditoriaDoPainel}).
  */
 final class AcaoDoPainel {
 
@@ -32,26 +33,36 @@ final class AcaoDoPainel {
     }
 
     interface Acao {
-        void executar();
+        /** Executa e devolve o id do registro afetado (ao criar, o novo), para a auditoria. */
+        Long executar();
     }
 
+    /**
+     * @param acaoAuditada nome da ação na auditoria (ex.: {@code servico.apagar})
+     * @param id           registro que a ação recebeu (null ao criar), registrado quando ela é recusada
+     */
     static void executar(BindingResult validacao, RedirectAttributes redirect, String mensagemSucesso,
-                         Logger log, Acao acao) {
+                         Logger log, String acaoAuditada, Long id, Acao acao) {
         if (validacao != null && validacao.hasErrors()) {
+            AuditoriaDoPainel.recusadaNaValidacao(acaoAuditada, id);
             redirect.addFlashAttribute("mensagemErro", validacao.getAllErrors().stream()
                     .map(ObjectError::getDefaultMessage).filter(Objects::nonNull).sorted()
                     .collect(Collectors.joining(" ")));
             return;
         }
         try {
-            acao.executar();
+            Long afetado = acao.executar();
+            AuditoriaDoPainel.sucesso(acaoAuditada, afetado);
             redirect.addFlashAttribute("mensagemSucesso", mensagemSucesso);
         } catch (BusinessException | ResourceNotFoundException e) {
+            AuditoriaDoPainel.falha(acaoAuditada, id, e);
             redirect.addFlashAttribute("mensagemErro", e.getMessage());
         } catch (DataIntegrityViolationException e) {
+            AuditoriaDoPainel.falha(acaoAuditada, id, e);
             registrarConflito(log, e);
             redirect.addFlashAttribute("mensagemErro", MENSAGEM_CONFLITO);
         } catch (RuntimeException e) {
+            AuditoriaDoPainel.falha(acaoAuditada, id, e);
             log.error("Erro inesperado no painel", e);
             redirect.addFlashAttribute("mensagemErro", MENSAGEM_ERRO_INESPERADO);
         }

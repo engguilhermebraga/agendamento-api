@@ -86,10 +86,12 @@ public class AgendamentoWebController {
     public String salvar(@ModelAttribute("agendamento") AgendamentoRequest request,
                          Model model, RedirectAttributes redirectAttributes) {
         try {
-            agendamentoService.criar(request);
+            Long novo = agendamentoService.criar(request).getId();
+            AuditoriaDoPainel.sucesso("agendamento.criar", novo);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Agendamento criado com sucesso!");
             return "redirect:/web/agendamentos/listar";
         } catch (BusinessException e) {
+            AuditoriaDoPainel.falha("agendamento.criar", null, e);
             log.warn("Conflito ao criar agendamento: {}", e.getMessage());
             model.addAttribute("mensagemErro", e.getMessage());
             model.addAttribute("titulo", "Novo Agendamento");
@@ -97,6 +99,8 @@ public class AgendamentoWebController {
             popularSelects(model);
             return "agendamentos/formulario";
         } catch (Exception e) {
+            // O tipo da exceção separa recusa (ex.: cliente inexistente) de erro inesperado, sem mudar a tela
+            AuditoriaDoPainel.falha("agendamento.criar", null, e);
             log.error("Erro inesperado ao criar agendamento", e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado. Tente novamente.");
             return "redirect:/web/agendamentos/listar";
@@ -141,9 +145,11 @@ public class AgendamentoWebController {
                             Model model, RedirectAttributes redirectAttributes) {
         try {
             agendamentoService.atualizar(id, request);
+            AuditoriaDoPainel.sucesso("agendamento.atualizar", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Agendamento atualizado com sucesso!");
             return "redirect:/web/agendamentos/listar";
         } catch (BusinessException e) {
+            AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
             log.warn("Conflito ao atualizar agendamento id={}: {}", id, e.getMessage());
             model.addAttribute("mensagemErro", e.getMessage());
             model.addAttribute("titulo", "Editar Agendamento");
@@ -155,6 +161,7 @@ public class AgendamentoWebController {
             popularSelects(model);
             return "agendamentos/editar";
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
             log.error("Erro inesperado ao atualizar agendamento id={}", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado. Tente novamente.");
             return "redirect:/web/agendamentos/listar";
@@ -189,8 +196,11 @@ public class AgendamentoWebController {
                               RedirectAttributes redirectAttributes) {
         try {
             agendamentoService.atualizarStatus(id, novoStatus);
+            AuditoriaDoPainel.sucesso("agendamento.mudar-status", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Status alterado para " + novoStatus + " com sucesso!");
         } catch (Exception e) {
+            // A tela continua com a mensagem da exceção (mensagem genérica para erro inesperado: backlog)
+            AuditoriaDoPainel.falha("agendamento.mudar-status", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         }
         return "redirect:/web/agendamentos/listar";
@@ -200,8 +210,10 @@ public class AgendamentoWebController {
     public String cancelar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             agendamentoService.cancelar(id);
+            AuditoriaDoPainel.sucesso("agendamento.cancelar", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Agendamento cancelado com sucesso!");
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("agendamento.cancelar", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         }
         return "redirect:/web/agendamentos/listar";
@@ -211,8 +223,10 @@ public class AgendamentoWebController {
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             agendamentoService.deletar(id);
+            AuditoriaDoPainel.sucesso("agendamento.apagar", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Agendamento removido com sucesso!");
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("agendamento.apagar", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         }
         return "redirect:/web/agendamentos/listar";

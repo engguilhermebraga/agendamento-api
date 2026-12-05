@@ -52,20 +52,25 @@ public class ClienteWebController {
                          Model model,
                          RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
+            AuditoriaDoPainel.recusadaNaValidacao("cliente.criar", null);
             model.addAttribute("titulo", "Novo Cliente");
             model.addAttribute("menuAtivo", "clientes");
             model.addAttribute("modoEdicao", false);
             return "clientes/formulario";
         }
         try {
-            clienteService.criar(request);
+            Long novo = clienteService.criar(request).getId();
+            AuditoriaDoPainel.sucesso("cliente.criar", novo);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Cliente cadastrado com sucesso!");
         } catch (BusinessException e) {
+            AuditoriaDoPainel.falha("cliente.criar", null, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         } catch (DataIntegrityViolationException e) {
+            AuditoriaDoPainel.falha("cliente.criar", null, e);
             AcaoDoPainel.registrarConflito(log, e);
             redirectAttributes.addFlashAttribute("mensagemErro", AcaoDoPainel.MENSAGEM_CONFLITO);
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("cliente.criar", null, e);
             log.error("Erro ao salvar cliente", e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado ao salvar cliente.");
         }
@@ -93,8 +98,13 @@ public class ClienteWebController {
      */
     @PostMapping("/{id}/link-ativacao")
     public String gerarLinkAtivacao(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        boolean linkGravado = false;
         try {
             AtivacaoPortalService.LinkGerado gerado = ativacaoPortalService.gerarLink(id);
+            // Registrado assim que o link novo é gravado (o anterior já deixou de valer), antes de montar a
+            // tela. Só o id do cliente: o link (o código) nunca vai para o log
+            linkGravado = true;
+            AuditoriaDoPainel.sucesso("cliente.gerar-link-ativacao", id);
             redirectAttributes.addFlashAttribute("linkAtivacao", linkDoPortal.ativacao(gerado.codigo()));
             redirectAttributes.addFlashAttribute("linkValidoAte", gerado.validoAte());
             redirectAttributes.addFlashAttribute("mensagemSucesso", gerado.redefinicao()
@@ -102,8 +112,16 @@ public class ClienteWebController {
                     : "Link de ativação gerado. Envie ao cliente para ele criar a senha do portal.");
             return "redirect:/web/clientes/" + id;
         } catch (ResourceNotFoundException e) {
+            AuditoriaDoPainel.falha("cliente.gerar-link-ativacao", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
             return "redirect:/web/clientes";
+        } catch (RuntimeException e) {
+            // Erro inesperado ao gerar o link: segue para o tratamento de erros, como antes; aqui só fica
+            // registrado (um erro depois de gravar o link já tem a linha de sucesso acima)
+            if (!linkGravado) {
+                AuditoriaDoPainel.falha("cliente.gerar-link-ativacao", id, e);
+            }
+            throw e;
         }
     }
 
@@ -136,6 +154,7 @@ public class ClienteWebController {
                             Model model,
                             RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
+            AuditoriaDoPainel.recusadaNaValidacao("cliente.atualizar", id);
             model.addAttribute("titulo", "Editar Cliente");
             model.addAttribute("menuAtivo", "clientes");
             model.addAttribute("clienteId", id);
@@ -144,13 +163,17 @@ public class ClienteWebController {
         }
         try {
             clienteService.atualizar(id, request);
+            AuditoriaDoPainel.sucesso("cliente.atualizar", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Cliente atualizado com sucesso!");
         } catch (BusinessException | ResourceNotFoundException e) {
+            AuditoriaDoPainel.falha("cliente.atualizar", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         } catch (DataIntegrityViolationException e) {
+            AuditoriaDoPainel.falha("cliente.atualizar", id, e);
             AcaoDoPainel.registrarConflito(log, e);
             redirectAttributes.addFlashAttribute("mensagemErro", AcaoDoPainel.MENSAGEM_CONFLITO);
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("cliente.atualizar", id, e);
             log.error("Erro ao atualizar cliente id={}", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado ao atualizar cliente.");
         }
@@ -161,10 +184,13 @@ public class ClienteWebController {
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             clienteService.deletar(id);
+            AuditoriaDoPainel.sucesso("cliente.apagar", id);
             redirectAttributes.addFlashAttribute("mensagemSucesso", "Cliente removido com sucesso!");
         } catch (BusinessException | ResourceNotFoundException e) {
+            AuditoriaDoPainel.falha("cliente.apagar", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         } catch (Exception e) {
+            AuditoriaDoPainel.falha("cliente.apagar", id, e);
             log.error("Erro ao deletar cliente id={}", id, e);
             redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado ao remover cliente.");
         }
