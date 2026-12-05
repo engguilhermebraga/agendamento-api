@@ -84,6 +84,8 @@ class AuditoriaDoPainelIntegrationTest {
         String id = "id=" + INEXISTENTE + " ";
         String naoEncontrado = "resultado=recusada motivo=nao-encontrado";
         String validacao = "id=- resultado=recusada motivo=validacao";
+        // Agendamento válido no formulário (desde a C1 o painel valida antes), com ids que não existem
+        String futuro = LocalDate.now().plusDays(4) + "T10:00";
         return Stream.of(
                 Arguments.of("servico.criar", post("/web/servicos"), validacao),
                 Arguments.of("servico.atualizar", post("/web/servicos/" + INEXISTENTE).param("nome", "Servico Auditoria")
@@ -102,8 +104,11 @@ class AuditoriaDoPainelIntegrationTest {
                 Arguments.of("cliente.gerar-link-ativacao", post("/web/clientes/" + INEXISTENTE + "/link-ativacao"),
                         id + naoEncontrado),
                 Arguments.of("agendamento.criar", post("/web/agendamentos/salvar").param("clienteId", "" + INEXISTENTE)
-                        .param("profissionalId", "" + INEXISTENTE).param("servicoId", "" + INEXISTENTE), "id=- " + naoEncontrado),
-                Arguments.of("agendamento.atualizar", post("/web/agendamentos/atualizar/" + INEXISTENTE), id + naoEncontrado),
+                        .param("profissionalId", "" + INEXISTENTE).param("servicoId", "" + INEXISTENTE)
+                        .param("dataHora", futuro), "id=- " + naoEncontrado),
+                Arguments.of("agendamento.atualizar", post("/web/agendamentos/atualizar/" + INEXISTENTE)
+                        .param("clienteId", "" + INEXISTENTE).param("profissionalId", "" + INEXISTENTE)
+                        .param("servicoId", "" + INEXISTENTE).param("dataHora", futuro), id + naoEncontrado),
                 Arguments.of("agendamento.mudar-status", post("/web/agendamentos/status/" + INEXISTENTE)
                         .param("novoStatus", "CONFIRMADO"), id + naoEncontrado),
                 Arguments.of("agendamento.cancelar", post("/web/agendamentos/cancelar/" + INEXISTENTE), id + naoEncontrado),

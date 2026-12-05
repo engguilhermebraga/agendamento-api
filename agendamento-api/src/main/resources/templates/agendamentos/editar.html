@@ -13,7 +13,7 @@
             <p class="text-muted small mb-0">
                 Status atual:
                 <span th:text="${statusAtual}"
-                      th:class="${'badge badge-status badge-' + statusAtual.name().toLowerCase()}">AGENDADO</span>
+                      th:class="${statusAtual != null ? 'badge badge-status badge-' + statusAtual.name().toLowerCase() : 'badge badge-status'}">AGENDADO</span>
             </p>
         </div>
     </div>

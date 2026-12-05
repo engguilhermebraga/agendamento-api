@@ -1,6 +1,7 @@
 package com.guilhermebraga.agendamento_api.controller.web.controller;
 
 import com.guilhermebraga.agendamento_api.config.LinkDoPortal;
+import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.AtivacaoPortalService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
@@ -49,6 +51,7 @@ class AuditoriaComFalhaNoServicoIntegrationTest {
     @MockitoBean private ProfissionalService profissionalService;
     @MockitoBean private AtivacaoPortalService ativacaoPortalService;
     @MockitoBean private LinkDoPortal linkDoPortal;
+    @MockitoBean private AgendamentoService agendamentoService;
 
     private MockMvc mockMvc;
 
@@ -120,5 +123,20 @@ class AuditoriaComFalhaNoServicoIntegrationTest {
 
         assertThat(linhasDaAuditoria(saida, inicio)).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
                 .endsWith(INICIO_DA_LINHA + "acao=cliente.gerar-link-ativacao id=9 resultado=sucesso");
+    }
+
+    @Test
+    @DisplayName("edição de agendamento com campo vazio e falha inesperada ao conferir o registro: volta à lista e audita o erro")
+    void falhaAoConferirAgendamentoNaEdicao(CapturedOutput saida) throws Exception {
+        when(agendamentoService.buscarPorId(4L)).thenThrow(new IllegalStateException("banco fora"));
+        int inicio = saida.getAll().length();
+
+        mockMvc.perform(post("/web/agendamentos/atualizar/4").with(csrf()).param("clienteId", "1"))
+                .andExpect(redirectedUrl("/web/agendamentos/listar"))
+                .andExpect(flash().attribute("mensagemErro", "Erro inesperado. Tente novamente."));
+
+        assertThat(linhasDaAuditoria(saida, inicio)).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .endsWith(INICIO_DA_LINHA + "acao=agendamento.atualizar id=4 resultado=erro")
+                .doesNotContain("banco fora");
     }
 }
