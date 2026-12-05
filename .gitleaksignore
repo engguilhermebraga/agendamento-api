@@ -9,7 +9,8 @@
 # fica vermelho. Para um falso positivo novo, ponha o comentário "gitleaks:allow" no fim da
 # própria linha (ex.: "# gitleaks:allow"), que acompanha o conteúdo. O comentário precisa estar
 # no commit que trouxe a linha (o scan lê cada commit): corrija esse commit (amend ou rebase)
-# em vez de mandar outro.
+# em vez de mandar outro. Ele silencia todos os achados daquela linha, então numa revisão
+# recuse mudança numa linha que já tem o comentário.
 #
 # Só entra aqui (ou ganha "gitleaks:allow") o que não é segredo, com o motivo e com o ok de
 # quem revisa o PR. Se o gitleaks achar um segredo de verdade, revogue-o primeiro (troque a
