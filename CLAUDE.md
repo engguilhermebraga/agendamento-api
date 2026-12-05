@@ -49,6 +49,7 @@
 
 ## Segurança (invariantes, não quebre)
 - Segredos só por variável de ambiente. Nunca grave senha, token ou chave em código, teste, log ou commit; `application-prod.properties` só tem `${...}`. Variável nova vai para o `.env.example` e o README.
+- Achado do gitleaks (`scripts/gitleaks.sh`, job do CI) é segredo real até prova em contrário. Nunca acrescente linha no `.gitleaksignore` nem comentário `gitleaks:allow` sem antes perguntar: segredo real se revoga primeiro, e só uma credencial já revogada pode ir para o `.gitleaksignore`, com a data.
 - Respostas de erro genéricas: sem stack trace, sem detalhe do token e sem revelar se e-mail ou CPF já existe (portal).
 - Login, cadastro e ativação respeitam os limites de tentativa (`LimiteDeTentativas`, `LimitesDoPortal`, `LimitesDoPainel`). Endpoint público novo também precisa de limite.
 - CORS só pelas origens de `CORS_ALLOWED_ORIGINS`; nunca `*` com credenciais.

@@ -82,6 +82,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | JUnit 5 + Mockito | — | Testes unitários e de integração |
 | Maven | 3.9.x | Build e dependências |
 | GitHub Actions + Qodana | — | CI e análise estática de qualidade |
+| gitleaks | 8.30.1 | Procura senhas, chaves e tokens no histórico do Git em todo PR para a `main` |
 
 ---
 
@@ -276,6 +277,8 @@ Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só.
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
+
+**Segredos fora do repositório.** Senhas, chaves e tokens só entram por variável de ambiente. Em todo PR para a `main` e em todo push nela, o CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) em todos os commits que vão para a `main`, inclusive no que foi escrito à mão na resolução de conflito de um merge (job "Segredos no histórico (gitleaks)" do `ci.yml`, que chama o `scripts/gitleaks.sh`). Se algum commit trouxer algo com cara de senha, chave ou token, o check falha (as regras padrão do gitleaks pulam imagens, inclusive SVG, e arquivos gerados como os de lock), e o log mostra o arquivo, a linha e o commit, com o valor trocado por `REDACTED`. Se o gitleaks não conseguir ler o histórico, o check também falha, em vez de passar sem ter lido nada. Ocorrências antigas já conferidas que não são segredo (tokens de exemplo cortados, as senhas de demonstração do perfil `dev` nos documentos do TCC) ficam no `.gitleaksignore`, uma por linha e com o motivo; uma ocorrência nova continua sendo apontada. Um falso positivo novo ganha o comentário `gitleaks:allow` no fim da própria linha, já no commit que trouxe a linha (o `.gitleaksignore` explica por quê). O comentário silencia a linha inteira: numa revisão, recuse mudança numa linha que já o tem. Se aparecer um segredo de verdade, revogue-o primeiro (troque a senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico. Depois de revogado, se o valor ainda estiver só no PR, reescreva os commits do PR sem ele; se já estiver na `main`, a ocorrência entra no `.gitleaksignore` com a data da revogação, para o CI dos outros PRs voltar a ficar verde. Para rodar o mesmo scan na máquina (precisa do Docker): `scripts/gitleaks.sh`.
 
 ---
 

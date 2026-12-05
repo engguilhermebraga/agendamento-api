@@ -1,0 +1,36 @@
+# Falsos positivos do gitleaks já conferidos (gate de segurança A4, 03/12/2026).
+# O scan roda em scripts/gitleaks.sh, no CI e na máquina.
+#
+# Cada linha é a impressão digital de UMA ocorrência: commit:arquivo:regra:linha.
+# Uma ocorrência nova (em outro commit, arquivo ou linha) continua sendo apontada pelo CI.
+#
+# Impressão digital com commit só para commits que já estão na main. Num PR ela não serve: o
+# merge squash cria outro commit na main, a impressão digital deixa de bater e o CI da main
+# fica vermelho. Para um falso positivo novo, ponha o comentário "gitleaks:allow" no fim da
+# própria linha (ex.: "# gitleaks:allow"), que acompanha o conteúdo. O comentário precisa estar
+# no commit que trouxe a linha (o scan lê cada commit): corrija esse commit (amend ou rebase)
+# em vez de mandar outro. Ele silencia todos os achados daquela linha, então numa revisão
+# recuse mudança numa linha que já tem o comentário.
+#
+# Só entra aqui (ou ganha "gitleaks:allow") o que não é segredo, com o motivo e com o ok de
+# quem revisa o PR. Se o gitleaks achar um segredo de verdade, revogue-o primeiro (troque a
+# senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico do Git.
+# Depois de revogado: se o valor ainda estiver só no PR, reescreva os commits do PR sem ele
+# (rebase); se já estiver na main, a ocorrência entra aqui com "revogado em AAAA-MM-DD", para o
+# CI dos outros PRs voltar a ficar verde.
+
+# docs do TCC (#16): JWT de exemplo com a assinatura escrita à mão ("ASSINATURA_HS512"), vencido em 2024.
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:jwt:138
+
+# docs do TCC (#16): curl com as senhas de demonstração do perfil dev (o prod as recusa na inicialização).
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:curl-auth-user:1163
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:curl-auth-user:1282
+
+# docs do TCC (#16): token de exemplo cortado (só o cabeçalho, "eyJ...").
+96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-diagramas-guia.md:generic-api-key:268
+
+# .env.example (#48): JWT_SECRET vazio; a regra junta a linha seguinte e lê a expiração (86400000) como chave.
+0f8ea3de1d577b8776f440d4c2745017c05a4745:.env.example:generic-api-key:14
+
+# README (#58): token de exemplo cortado (só o cabeçalho, "eyJ...").
+52377758b1a9e380db75ed779c374373db0f48b4:README.md:generic-api-key:241

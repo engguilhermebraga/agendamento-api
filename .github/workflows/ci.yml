@@ -66,3 +66,25 @@ jobs:
 
       - name: Build da imagem
         run: docker build --tag agendamento-api:ci agendamento-api
+
+  gitleaks:
+    name: Segredos no histórico (gitleaks)
+    runs-on: ubuntu-latest
+    # Só lê o repositório: o job não precisa de token com escrita.
+    permissions:
+      contents: read
+
+    steps:
+      # Histórico completo (fetch-depth: 0): o gitleaks lê todos os commits, não só os arquivos de hoje.
+      # Sem guardar o token no .git/config, porque a pasta é montada no container do gitleaks.
+      - name: Checkout do código (histórico completo)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Procura senhas, chaves e tokens em todo o histórico do HEAD: no PR, a main mais os commits do PR.
+      # O que é lido, a imagem fixa e a trava contra um scan que não leu nada ficam no script, que também
+      # roda na máquina. Falso positivo e segredo real: ver o .gitleaksignore.
+      - name: Procurar segredos com o gitleaks
+        run: scripts/gitleaks.sh
