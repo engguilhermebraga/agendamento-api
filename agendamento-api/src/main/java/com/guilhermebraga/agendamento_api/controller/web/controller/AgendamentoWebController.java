@@ -168,6 +168,11 @@ public class AgendamentoWebController {
                 AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
                 redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
                 return "redirect:/web/agendamentos/listar";
+            } catch (RuntimeException e) {
+                AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
+                log.error("Erro inesperado ao conferir o agendamento id={} na edição", id, e);
+                redirectAttributes.addFlashAttribute("mensagemErro", "Erro inesperado. Tente novamente.");
+                return "redirect:/web/agendamentos/listar";
             }
             AuditoriaDoPainel.recusadaNaValidacao("agendamento.atualizar", id);
             return voltarAoFormularioDeEdicao(id, request, model, mensagemDeValidacao(validacao));
