@@ -23,6 +23,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.LocalDateTime;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -228,7 +229,7 @@ class AtivacaoPortalIntegrationTest {
     @Test
     @DisplayName("cadastro no portal com e-mail já cadastrado pela clínica orienta a pedir o link")
     void cadastroDuplicadoOrienta() throws Exception {
-        mockMvc.perform(post("/portal/cadastro").with(csrf())
+        mockMvc.perform(post("/portal/cadastro").with(cadastroAberto()).with(csrf())
                         .param("nome", "Maria").param("email", "maria.ativ@teste.com")
                         .param("telefone", "98999995555").param("cpf", "11122233344")
                         .param("senha", "123456").param("confirmarSenha", "123456"))

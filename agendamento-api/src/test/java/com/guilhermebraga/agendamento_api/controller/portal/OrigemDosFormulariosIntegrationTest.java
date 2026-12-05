@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -175,7 +176,7 @@ class OrigemDosFormulariosIntegrationTest {
             MockHttpSession sessao = new MockHttpSession();
             String csrf = csrfDaPagina(sessao, get("/portal/cadastro"));
 
-            mockMvc.perform(comOrigem(post("/portal/cadastro"), origem).session(sessao)
+            mockMvc.perform(comOrigem(post("/portal/cadastro").with(cadastroAberto()), origem).session(sessao)
                             .param("_csrf", csrf).param("nome", "Bruna Cadastro Lima")
                             .param("email", "bruna.cadastro@teste.com").param("telefone", "98999996666")
                             .param("cpf", "31122233390").param("senha", "senha123").param("confirmarSenha", "senha123"))

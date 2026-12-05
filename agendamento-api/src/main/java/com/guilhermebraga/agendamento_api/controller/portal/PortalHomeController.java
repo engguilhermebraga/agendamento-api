@@ -2,6 +2,7 @@ package com.guilhermebraga.agendamento_api.controller.portal;
 
 import com.guilhermebraga.agendamento_api.entity.Cliente;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.security.ArmadilhaDeRobos;
 import com.guilhermebraga.agendamento_api.security.LimiteDeLogin;
 import com.guilhermebraga.agendamento_api.security.LimitesDoPortal;
 import com.guilhermebraga.agendamento_api.security.TrocaDeDonoDaSessao;
@@ -50,9 +51,22 @@ public class PortalHomeController {
     private final Validator validator;
     private final LimitesDoPortal limites;
     private final TrocaDeDonoDaSessao trocaDeDonoDaSessao;
+    // Mesmo nome do bean (ArmadilhaDeRobosConfig): com outra armadilha registrada, o Spring escolhe por ele
+    private final ArmadilhaDeRobos armadilhaDoCadastroDoPortal;
 
     /** Nome do atributo de sessão do fluxo de agendamento (@SessionAttributes do PortalAgendamentoController). */
     static final String AGENDAMENTO_EM_ANDAMENTO = "novoAgendamento";
+
+    /**
+     * Campo-isca do cadastro (escondido no template portal/cadastro.html; ver {@link ArmadilhaDeRobos}).
+     * Nome sem sentido de propósito: "website", "url" ou "email" seriam preenchidos por gerenciadores de
+     * senha e pelo preenchimento automático do navegador, e a pessoa seria recusada como robô.
+     */
+    static final String CAMPO_ISCA = "campo_extra";
+
+    /** Mensagem do envio recusado pela proteção contra robôs: a mesma nas duas armadilhas. */
+    static final String CADASTRO_RECUSADO_CONTRA_ROBOS =
+            "Não foi possível concluir o cadastro. Confira os dados e envie de novo.";
 
     /**
      * Página inicial do portal.
@@ -139,13 +153,16 @@ public class PortalHomeController {
      * Exibe formulário de cadastro.
      */
     @GetMapping("/cadastro")
-    public String exibirCadastro() {
+    public String exibirCadastro(HttpSession session) {
+        // Proteção contra robôs: o tempo mínimo de preenchimento conta a partir daqui
+        armadilhaDoCadastroDoPortal.formularioAberto(session);
         return "portal/cadastro";
     }
 
     /**
      * Processa o cadastro do cliente e faz login automático. Contam no limite por IP os cadastros
-     * feitos e os recusados por e-mail ou CPF já existente; erro de digitação não conta.
+     * feitos, os recusados pela proteção contra robôs e os recusados por e-mail ou CPF já existente;
+     * erro de digitação não conta.
      */
     @PostMapping("/cadastro")
     public String cadastrar(@RequestParam String nome,
@@ -154,6 +171,7 @@ public class PortalHomeController {
                             @RequestParam String cpf,
                             @RequestParam String senha,
                             @RequestParam String confirmarSenha,
+                            @RequestParam(name = CAMPO_ISCA, required = false) String campoIsca,
                             HttpServletRequest request,
                             HttpServletResponse response,
                             HttpSession session,
@@ -163,6 +181,17 @@ public class PortalHomeController {
         Optional<Duration> espera = limites.tentarCadastro(ip);
         if (espera.isPresent()) {
             return muitasTentativas(espera.get(), "portal/cadastro", response, model);
+        }
+        // Proteção contra robôs (campo-isca e tempo mínimo). Conta no limite por IP: não chama
+        // cadastroComErroDeDigitacao. O motivo vai só para o log, sem nenhum dado digitado
+        Optional<ArmadilhaDeRobos.Motivo> robo = armadilhaDoCadastroDoPortal.recusa(session, campoIsca);
+        if (robo.isPresent()) {
+            log.warn("Cadastro pelo portal recusado pela proteção contra robôs ({})", robo.get().descricao());
+            // A página volta e o tempo recomeça: quem foi rápido demais (ou chegou sem abrir o
+            // formulário, com a sessão de antes) consegue enviar de novo
+            armadilhaDoCadastroDoPortal.formularioAberto(session);
+            model.addAttribute("mensagemErro", CADASTRO_RECUSADO_CONTRA_ROBOS);
+            return "portal/cadastro";
         }
         try {
             SenhaDoPortal.validar(senha, confirmarSenha);
@@ -186,6 +215,7 @@ public class PortalHomeController {
             Cliente cliente = clienteService.criarPeloPortal(dados.getNome(), dados.getEmail(),
                     dados.getTelefone(), dados.getCpf(), senha);
             trocaDeDonoDaSessao.trocar(request, response);
+            armadilhaDoCadastroDoPortal.concluido(session);
             session.removeAttribute(AGENDAMENTO_EM_ANDAMENTO);
             session.setAttribute("clienteLogado", cliente);
             redirect.addFlashAttribute("mensagemSucesso", "Cadastro realizado com sucesso! Bem-vindo(a), " + cliente.getNome() + "!");

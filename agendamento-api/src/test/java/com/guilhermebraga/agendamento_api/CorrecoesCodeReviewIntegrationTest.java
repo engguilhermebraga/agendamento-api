@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -196,14 +197,14 @@ class CorrecoesCodeReviewIntegrationTest {
     @Test
     @DisplayName("portal: cadastro com CPF formatado ou e-mail inválido volta ao formulário sem gravar (antes: 500)")
     void portalCadastroValidado() throws Exception {
-        mockMvc.perform(post("/portal/cadastro").with(csrf())
+        mockMvc.perform(post("/portal/cadastro").with(cadastroAberto()).with(csrf())
                         .param("nome", "Novo Cliente").param("email", "novo.portal@teste.com")
                         .param("telefone", "98999990010").param("cpf", "123.456.789-01")
                         .param("senha", "segredo123").param("confirmarSenha", "segredo123"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("portal/cadastro"))
                 .andExpect(model().attribute("mensagemErro", containsString("11 dígitos")));
-        mockMvc.perform(post("/portal/cadastro").with(csrf())
+        mockMvc.perform(post("/portal/cadastro").with(cadastroAberto()).with(csrf())
                         .param("nome", "Novo Cliente").param("email", "x")
                         .param("telefone", "98999990010").param("cpf", "12345678901")
                         .param("senha", "segredo123").param("confirmarSenha", "segredo123"))

@@ -59,7 +59,8 @@ public class LimitesDoPortal {
 
     /**
      * O envio voltou por erro de digitação (senha curta, CPF incompleto) sem consultar o banco:
-     * não conta. Contam os cadastros feitos e os recusados por e-mail ou CPF já existente.
+     * não conta. Contam os cadastros feitos, os recusados pela proteção contra robôs
+     * ({@link ArmadilhaDeRobos}) e os recusados por e-mail ou CPF já existente.
      */
     public void cadastroComErroDeDigitacao(String ip) {
         cadastroPorIp.devolver(LimiteDeLogin.chaveDoIp(ip));

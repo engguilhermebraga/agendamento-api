@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -173,7 +174,7 @@ class LimiteDeTentativasIntegrationTest {
     }
 
     private ResultActions cadastro(String endereco, String email, String cpf, String senha) throws Exception {
-        return mockMvc.perform(post("/portal/cadastro").with(csrf()).with(ip(endereco))
+        return mockMvc.perform(post("/portal/cadastro").with(cadastroAberto()).with(csrf()).with(ip(endereco))
                 .param("nome", "Pessoa Cadastro").param("email", email)
                 .param("telefone", "98999990000").param("cpf", cpf)
                 .param("senha", senha).param("confirmarSenha", senha));
