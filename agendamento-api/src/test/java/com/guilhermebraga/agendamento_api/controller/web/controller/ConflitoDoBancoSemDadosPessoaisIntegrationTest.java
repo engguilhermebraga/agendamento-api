@@ -19,6 +19,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -117,7 +118,7 @@ class ConflitoDoBancoSemDadosPessoaisIntegrationTest {
                 .thenThrow(recusaDoBanco(CPF));
         int inicio = saida.getAll().length();
 
-        mockMvc.perform(post("/portal/cadastro").with(csrf())
+        mockMvc.perform(post("/portal/cadastro").with(cadastroAberto()).with(csrf())
                         .with(requisicao -> {
                             requisicao.setRemoteAddr("10.9.0.1");
                             return requisicao;

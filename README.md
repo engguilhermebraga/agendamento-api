@@ -48,6 +48,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 - Cadastro e login com autenticação por sessão, com proteção CSRF nos formulários
 - Ativação da conta pelo link enviado pela clínica, para quem foi cadastrado pelo painel ou pela API (`/portal/ativar`)
 - Limite de tentativas no login, no cadastro e na ativação contra robôs (configurável por variável de ambiente); o login do painel e o da API também têm limite
+- Cadastro com proteção contra robôs sem serviço externo: campo-isca e tempo mínimo de preenchimento (ver [Proteção contra robôs no cadastro](#proteção-contra-robôs-no-cadastro))
 - Agendamento em fluxo guiado: escolha de serviço → profissional → data/hora
 - Histórico de agendamentos com status atualizado
 - Cancelamento de agendamentos futuros, com pelo menos 2 h de antecedência (configurável em `agendamento.cancelamento.antecedencia-horas`)
@@ -276,7 +277,7 @@ Painel e portal dividem a mesma sessão do navegador e, nela, um token CSRF só.
 
 O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `CORS_ALLOWED_ORIGINS` (ver [CORS da API](#cors-da-api)).
 
-As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
+As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)). O cadastro do portal também tem campo-isca e tempo mínimo contra robôs (ver [Proteção contra robôs no cadastro](#proteção-contra-robôs-no-cadastro)).
 
 **Segredos fora do repositório.** Senhas, chaves e tokens só entram por variável de ambiente. Em todo PR para a `main` e em todo push nela, o CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) em todos os commits que vão para a `main`, inclusive no que foi escrito à mão na resolução de conflito de um merge (job "Segredos no histórico (gitleaks)" do `ci.yml`, que chama o `scripts/gitleaks.sh`). Se algum commit trouxer algo com cara de senha, chave ou token, o check falha (as regras padrão do gitleaks pulam imagens, inclusive SVG, e arquivos gerados como os de lock), e o log mostra o arquivo, a linha e o commit, com o valor trocado por `REDACTED`. Se o gitleaks não conseguir ler o histórico, o check também falha, em vez de passar sem ter lido nada. Ocorrências antigas já conferidas que não são segredo (tokens de exemplo cortados, as senhas de demonstração do perfil `dev` nos documentos do TCC) ficam no `.gitleaksignore`, uma por linha e com o motivo; uma ocorrência nova continua sendo apontada. Um falso positivo novo ganha o comentário `gitleaks:allow` no fim da própria linha, já no commit que trouxe a linha (o `.gitleaksignore` explica por quê). O comentário silencia a linha inteira: numa revisão, recuse mudança numa linha que já o tem. Se aparecer um segredo de verdade, revogue-o primeiro (troque a senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico. Depois de revogado, se o valor ainda estiver só no PR, reescreva os commits do PR sem ele; se já estiver na `main`, a ocorrência entra no `.gitleaksignore` com a data da revogação, para o CI dos outros PRs voltar a ficar verde. Para rodar o mesmo scan na máquina (precisa do Docker): `scripts/gitleaks.sh`.
 
@@ -519,7 +520,7 @@ Login, cadastro e ativação são páginas públicas: sem freio, um robô testar
 |---|---|---|
 | `AGENDAMENTO_LIMITE_LOGIN_IP` | `10/15m` | Senhas erradas no login, por IP. Login certo não conta. |
 | `AGENDAMENTO_LIMITE_LOGIN_EMAIL` | `20/1h` | Senhas erradas no login, por e-mail (vindas de qualquer IP). Login certo zera o contador. Com o e-mail bloqueado, um IP sem erros nos últimos minutos ainda pode tentar uma vez. |
-| `AGENDAMENTO_LIMITE_CADASTRO_IP` | `5/1h` | Cadastros enviados por IP: os feitos e os recusados por e-mail ou CPF já existente. Erro de digitação (senha curta, CPF incompleto) não conta. |
+| `AGENDAMENTO_LIMITE_CADASTRO_IP` | `5/1h` | Cadastros enviados por IP: os feitos, os recusados pela [proteção contra robôs](#proteção-contra-robôs-no-cadastro) e os recusados por e-mail ou CPF já existente. Erro de digitação (senha curta, CPF incompleto) não conta. |
 | `AGENDAMENTO_LIMITE_ATIVACAO_IP` | `20/15m` | Links de ativação inválidos, por IP. Link válido não conta. |
 
 O formato é `tentativas/janela`, com as unidades `s`, `m`, `h` ou `d` (janela de 1 s a 30 d). Um valor inválido impede a aplicação de subir, com a mensagem dizendo qual variável corrigir.
@@ -531,6 +532,21 @@ O formato é `tentativas/janela`, com as unidades `s`, `m`, `h` ou `d` (janela d
 - **Memória com teto** de 10 mil chaves por regra. Cheia, saem primeiro as janelas vencidas e depois as chaves com menos tentativas, então uma enxurrada de chaves novas não apaga o contador de quem está perto do limite.
 - **Atrás de proxy reverso** (nginx, balanceador), todas as requisições chegam com o IP do proxy e o limite por IP valeria para todo mundo junto. Nesse caso defina `SERVER_FORWARD_HEADERS_STRATEGY=native` para usar o IP do cabeçalho `X-Forwarded-For`, e garanta que o proxy sobrescreve esse cabeçalho (o `docker-compose.prod.yml` já faz isso, com o Caddy; ver [Deploy num servidor próprio](#deploy-num-servidor-próprio-vps)). Por padrão o Tomcat confia nesse cabeçalho vindo de qualquer endereço de rede privada (10.x, 172.16–31.x, 192.168.x); se outras máquinas dessas redes alcançam a aplicação sem passar pelo proxy, restrinja ao IP do proxy com `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` (expressão regular, ex.: `10\.0\.0\.5`). Sem proxy, deixe `none` (o padrão): senão qualquer um forja o cabeçalho e escapa do limite.
 - **Limites conhecidos:** os contadores ficam na memória da aplicação. Reiniciar zera tudo, e com várias instâncias cada uma conta separado (aí o caminho é guardar os contadores no Redis). Clientes atrás do mesmo IP (rede de operadora com CGNAT, Wi-Fi da clínica) dividem o limite por IP; se isso atrapalhar, aumente os valores.
+
+### Proteção contra robôs no cadastro
+
+O limite por IP freia o volume, mas ainda deixa um robô criar algumas contas por hora em cada IP que usar. O cadastro do portal tem mais duas armadilhas, sem CAPTCHA nem serviço externo (sem chave, sem cookie de terceiros, nada enviado para fora):
+
+- **Campo-isca:** o formulário tem um campo que a pessoa não vê nem alcança (fora da tela, sem foco pelo Tab e fora do leitor de tela). Robô simples preenche todos os campos; se esse vier preenchido, o envio é recusado.
+- **Tempo mínimo:** abrir o formulário grava a hora na sessão. Envio antes do tempo mínimo, ou sem ter aberto o formulário, é recusado: uma pessoa leva mais que alguns segundos para preencher.
+
+As duas armadilhas mostram a mesma mensagem ("Não foi possível concluir o cadastro. Confira os dados e envie de novo."), para o robô não descobrir qual o pegou, e o envio recusado conta no limite por IP. O log registra só o motivo, sem nenhum dado digitado. A página volta com o tempo zerado: quem preencheu rápido demais (com o preenchimento automático do navegador, por exemplo) só precisa preencher e enviar de novo (como em qualquer erro do cadastro, os campos voltam vazios). O campo-isca tem um nome sem sentido de propósito: com nomes como "website" ou "email", o preenchimento automático e os gerenciadores de senha o preencheriam, e a pessoa seria recusada como robô.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `AGENDAMENTO_PORTAL_CADASTRO_TEMPO_MINIMO` | `3s` | Tempo mínimo entre abrir o formulário e enviar, de `1s` a `1m`, com a unidade. `0` desliga só esta conferência (o campo-isca e a exigência de abrir o formulário antes continuam). Outro valor impede a aplicação de subir. |
+
+**Limites conhecidos:** não segura um robô feito sob medida para este site, que espera o tempo mínimo e deixa o campo vazio. O tempo conta por sessão: um robô que guarda o cookie espera uma vez só, e os envios seguintes da mesma sessão não esperam de novo. Contra esses continua valendo o limite por IP; se aparecer abuso, o próximo passo é um CAPTCHA (como Turnstile ou hCaptcha).
 
 ---
 

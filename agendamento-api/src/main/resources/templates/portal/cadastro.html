@@ -57,6 +57,7 @@
         .alert { padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: .875rem; display: flex; align-items: center; gap: 8px; }
         .alert-danger { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
         .err-msg { color: #dc2626; font-size: .8rem; margin-top: 5px; display: none; }
+        .campo-extra { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
     </style>
 </head>
 <body>
@@ -124,6 +125,15 @@
             <p id="erroSenha" class="err-msg">
                 <i class="bi bi-exclamation-circle me-1"></i>As senhas não conferem.
             </p>
+        </div>
+        <!--/* Campo-isca contra robôs (PortalHomeController.CAMPO_ISCA, ArmadilhaDeRobos): a pessoa não vê
+             nem alcança o campo (fora da tela, sem Tab, fora do leitor de tela); robô que preenche tudo é
+             recusado. Fora da tela, e não display:none, que robô costuma pular. Nome sem sentido (não "website",
+             "url", "email"), para o preenchimento automático e os gerenciadores de senha não o preencherem. Este comentário do
+             Thymeleaf não vai para o navegador, para não entregar a armadilha a quem lê o HTML. */-->
+        <div class="campo-extra" aria-hidden="true">
+            <label for="campo_extra">Deixe este campo em branco</label>
+            <input type="text" id="campo_extra" name="campo_extra" value="" tabindex="-1" autocomplete="off"/>
         </div>
         <button type="submit" class="btn-submit" id="btnCadastrar">
             <i class="bi bi-person-check"></i>Cadastrar

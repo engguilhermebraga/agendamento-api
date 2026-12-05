@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import static com.guilhermebraga.agendamento_api.controller.portal.CadastroAbertoNosTestes.cadastroAberto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -117,7 +118,7 @@ class CsrfDoPortalIntegrationTest {
     void cadastro() throws Exception {
         String antes = tokenDaPagina("/portal/cadastro");
 
-        enviar(post("/portal/cadastro").param("nome", "Pessoa Csrf Cadastro").param("email", "csrf.cadastro@teste.com")
+        enviar(post("/portal/cadastro").with(cadastroAberto()).param("nome", "Pessoa Csrf Cadastro").param("email", "csrf.cadastro@teste.com")
                 .param("telefone", "98999991111").param("cpf", "71000000002")
                 .param("senha", SENHA).param("confirmarSenha", SENHA), antes)
                 .andExpect(redirectedUrl("/portal"))
