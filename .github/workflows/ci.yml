@@ -84,13 +84,7 @@ jobs:
           persist-credentials: false
 
       # Procura senhas, chaves e tokens em todo o histórico do HEAD: no PR, a main mais os commits do PR.
-      # --redact: o log do CI é público, então o valor encontrado aparece como REDACTED.
-      # Falso positivo já conferido vai para o .gitleaksignore, com o motivo. Segredo real: revogue-o.
-      # Imagem fixa por versão e digest (fora do Dependabot): para atualizar, troque os dois; o
-      # "docker pull ghcr.io/gitleaks/gitleaks:vX.Y.Z" mostra o digest. O mesmo comando roda na máquina,
-      # na raiz do repositório.
+      # O que é lido, a imagem fixa e a trava contra um scan que não leu nada ficam no script, que também
+      # roda na máquina. Falso positivo e segredo real: ver o .gitleaksignore.
       - name: Procurar segredos com o gitleaks
-        run: |
-          docker run --rm -v "$PWD:/repo" -w /repo \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            git . --redact --verbose --no-banner --log-opts="--full-history HEAD"
+        run: scripts/gitleaks.sh

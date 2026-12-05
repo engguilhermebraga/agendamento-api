@@ -82,7 +82,7 @@ O sistema resolve o problema de gestão manual de agendamentos em negócios de p
 | JUnit 5 + Mockito | — | Testes unitários e de integração |
 | Maven | 3.9.x | Build e dependências |
 | GitHub Actions + Qodana | — | CI e análise estática de qualidade |
-| gitleaks | 8.30.1 | Procura senhas, chaves e tokens no histórico do Git em todo PR |
+| gitleaks | 8.30.1 | Procura senhas, chaves e tokens no histórico do Git em todo PR para a `main` |
 
 ---
 
@@ -278,12 +278,7 @@ O CORS da API (quais sites podem chamá-la pelo navegador) vem da variável `COR
 
 As páginas públicas do portal e o login da equipe (painel e API) têm limite de tentativas (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal) e [Limite de tentativas no login da equipe](#limite-de-tentativas-no-login-da-equipe)).
 
-**Segredos fora do repositório.** Senhas, chaves e tokens só entram por variável de ambiente. Em todo PR, o CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) no histórico inteiro que vai para a `main` (job "Segredos no histórico (gitleaks)" do `ci.yml`): se algum commit trouxer algo com cara de senha, chave ou token, o check falha, e o log mostra o arquivo, a linha e o commit, com o valor trocado por `REDACTED`. Ocorrências já conferidas que não são segredo (tokens de exemplo cortados, as senhas de demonstração do perfil `dev` nos documentos do TCC) ficam no `.gitleaksignore`, uma por linha e com o motivo; uma ocorrência nova continua sendo apontada. Se aparecer um segredo de verdade, revogue-o (troque a senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico. O mesmo scan roda na máquina, na raiz do repositório:
-
-```bash
-docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
-  git . --redact --verbose --no-banner --log-opts="--full-history HEAD"
-```
+**Segredos fora do repositório.** Senhas, chaves e tokens só entram por variável de ambiente. Em todo PR para a `main` e em todo push nela, o CI roda o [gitleaks](https://github.com/gitleaks/gitleaks) em todos os commits que vão para a `main`, inclusive no que foi escrito à mão na resolução de conflito de um merge (job "Segredos no histórico (gitleaks)" do `ci.yml`, que chama o `scripts/gitleaks.sh`). Se algum commit trouxer algo com cara de senha, chave ou token, o check falha, e o log mostra o arquivo, a linha e o commit, com o valor trocado por `REDACTED`. Se o gitleaks não conseguir ler o histórico, o check também falha, em vez de passar sem ter lido nada. Ocorrências antigas já conferidas que não são segredo (tokens de exemplo cortados, as senhas de demonstração do perfil `dev` nos documentos do TCC) ficam no `.gitleaksignore`, uma por linha e com o motivo; uma ocorrência nova continua sendo apontada. Um falso positivo novo ganha o comentário `gitleaks:allow` no fim da própria linha (o `.gitleaksignore` explica por quê). Se aparecer um segredo de verdade, revogue-o (troque a senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico. Para rodar o mesmo scan na máquina (precisa do Docker): `scripts/gitleaks.sh`.
 
 ---
 
