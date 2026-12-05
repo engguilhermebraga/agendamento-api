@@ -12,8 +12,11 @@
 # em vez de mandar outro.
 #
 # Só entra aqui (ou ganha "gitleaks:allow") o que não é segredo, com o motivo e com o ok de
-# quem revisa o PR. Se o gitleaks achar um segredo de verdade, revogue-o (troque a senha ou a
-# chave): apagar o arquivo não basta, porque o valor continua no histórico do Git.
+# quem revisa o PR. Se o gitleaks achar um segredo de verdade, revogue-o primeiro (troque a
+# senha ou a chave): apagar o arquivo não basta, porque o valor continua no histórico do Git.
+# Depois de revogado: se o valor ainda estiver só no PR, reescreva os commits do PR sem ele
+# (rebase); se já estiver na main, a ocorrência entra aqui com "revogado em AAAA-MM-DD", para o
+# CI dos outros PRs voltar a ficar verde.
 
 # docs do TCC (#16): JWT de exemplo com a assinatura escrita à mão ("ASSINATURA_HS512"), vencido em 2024.
 96ea92f78c1f70181a9da580b5769a44133549c0:docs/tcc-endpoints-documentacao.md:jwt:138
