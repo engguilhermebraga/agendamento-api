@@ -37,7 +37,7 @@ public class ServicoWebController {
     public String criar(@Valid @ModelAttribute ServicoRequest request, BindingResult validacao,
                         RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(validacao, redirectAttributes, "Serviço cadastrado com sucesso!", log,
-                () -> servicoService.criar(request));
+                "servico.criar", null, () -> servicoService.criar(request).getId());
         return "redirect:/web/servicos";
     }
 
@@ -60,14 +60,17 @@ public class ServicoWebController {
     public String atualizar(@PathVariable Long id, @Valid @ModelAttribute ServicoRequest request,
                             BindingResult validacao, RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(validacao, redirectAttributes, "Serviço atualizado com sucesso!", log,
-                () -> servicoService.atualizar(id, request));
+                "servico.atualizar", id, () -> servicoService.atualizar(id, request).getId());
         return "redirect:/web/servicos";
     }
 
     @PostMapping("/{id}/deletar")
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(null, redirectAttributes, "Serviço removido com sucesso!", log,
-                () -> servicoService.deletar(id));
+                "servico.apagar", id, () -> {
+                    servicoService.deletar(id);
+                    return id;
+                });
         return "redirect:/web/servicos";
     }
 }

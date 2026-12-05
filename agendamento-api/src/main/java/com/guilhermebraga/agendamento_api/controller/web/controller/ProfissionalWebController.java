@@ -37,7 +37,7 @@ public class ProfissionalWebController {
     public String criar(@Valid @ModelAttribute ProfissionalRequest request, BindingResult validacao,
                         RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(validacao, redirectAttributes, "Profissional cadastrado com sucesso!", log,
-                () -> profissionalService.criar(request));
+                "profissional.criar", null, () -> profissionalService.criar(request).getId());
         return "redirect:/web/profissionais";
     }
 
@@ -62,14 +62,17 @@ public class ProfissionalWebController {
     public String atualizar(@PathVariable Long id, @Valid @ModelAttribute ProfissionalRequest request,
                             BindingResult validacao, RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(validacao, redirectAttributes, "Profissional atualizado com sucesso!", log,
-                () -> profissionalService.atualizar(id, request));
+                "profissional.atualizar", id, () -> profissionalService.atualizar(id, request).getId());
         return "redirect:/web/profissionais";
     }
 
     @PostMapping("/{id}/deletar")
     public String deletar(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         AcaoDoPainel.executar(null, redirectAttributes, "Profissional removido com sucesso!", log,
-                () -> profissionalService.deletar(id));
+                "profissional.apagar", id, () -> {
+                    profissionalService.deletar(id);
+                    return id;
+                });
         return "redirect:/web/profissionais";
     }
 }
