@@ -4,27 +4,41 @@ import com.guilhermebraga.agendamento_api.dto.request.AgendamentoRequest;
 import com.guilhermebraga.agendamento_api.dto.response.AgendamentoResponse;
 import com.guilhermebraga.agendamento_api.entity.StatusAgendamento;
 import com.guilhermebraga.agendamento_api.exception.BusinessException;
+import com.guilhermebraga.agendamento_api.exception.ResourceNotFoundException;
 import com.guilhermebraga.agendamento_api.service.AgendamentoService;
 import com.guilhermebraga.agendamento_api.service.ClienteService;
 import com.guilhermebraga.agendamento_api.service.ProfissionalService;
 import com.guilhermebraga.agendamento_api.service.ServicoService;
+import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/web/agendamentos")
 @RequiredArgsConstructor
 @Slf4j
 public class AgendamentoWebController {
+
+    /** Nome do campo na tela, para a mensagem de valor que não se converte (ex.: data malformada). */
+    private static final Map<String, String> CAMPOS = Map.of(
+            "clienteId", "cliente", "profissionalId", "profissional", "servicoId", "serviço",
+            "dataHora", "data e hora", "status", "status");
 
     private final AgendamentoService agendamentoService;
     private final ClienteService clienteService;
@@ -83,8 +97,14 @@ public class AgendamentoWebController {
     }
 
     @PostMapping("/salvar")
-    public String salvar(@ModelAttribute("agendamento") AgendamentoRequest request,
+    public String salvar(@Validated({Default.class, AgendamentoRequest.NaCriacao.class})
+                         @ModelAttribute("agendamento") AgendamentoRequest request, BindingResult validacao,
                          Model model, RedirectAttributes redirectAttributes) {
+        // Mesmas regras da API (obrigatórios e data futura): o formulário volta preenchido, sem chamar o service
+        if (validacao.hasErrors()) {
+            AuditoriaDoPainel.recusadaNaValidacao("agendamento.criar", null);
+            return voltarAoFormularioNovo(model, mensagemDeValidacao(validacao));
+        }
         try {
             Long novo = agendamentoService.criar(request).getId();
             AuditoriaDoPainel.sucesso("agendamento.criar", novo);
@@ -93,11 +113,7 @@ public class AgendamentoWebController {
         } catch (BusinessException e) {
             AuditoriaDoPainel.falha("agendamento.criar", null, e);
             log.warn("Conflito ao criar agendamento: {}", e.getMessage());
-            model.addAttribute("mensagemErro", e.getMessage());
-            model.addAttribute("titulo", "Novo Agendamento");
-            model.addAttribute("menuAtivo", "agendamentos");
-            popularSelects(model);
-            return "agendamentos/formulario";
+            return voltarAoFormularioNovo(model, e.getMessage());
         } catch (Exception e) {
             // O tipo da exceção separa recusa (ex.: cliente inexistente) de erro inesperado, sem mudar a tela
             AuditoriaDoPainel.falha("agendamento.criar", null, e);
@@ -141,8 +157,21 @@ public class AgendamentoWebController {
 
     @PostMapping("/atualizar/{id}")
     public String atualizar(@PathVariable Long id,
-                            @ModelAttribute("agendamento") AgendamentoRequest request,
-                            Model model, RedirectAttributes redirectAttributes) {
+                            @Valid @ModelAttribute("agendamento") AgendamentoRequest request,
+                            BindingResult validacao, Model model, RedirectAttributes redirectAttributes) {
+        // Só os obrigatórios: a data no passado o service confere apenas se ela mudar
+        if (validacao.hasErrors()) {
+            // Agendamento que não existe: volta à lista, como ao abrir a edição, em vez de uma tela sem registro
+            try {
+                agendamentoService.buscarPorId(id);
+            } catch (ResourceNotFoundException e) {
+                AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
+                redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
+                return "redirect:/web/agendamentos/listar";
+            }
+            AuditoriaDoPainel.recusadaNaValidacao("agendamento.atualizar", id);
+            return voltarAoFormularioDeEdicao(id, request, model, mensagemDeValidacao(validacao));
+        }
         try {
             agendamentoService.atualizar(id, request);
             AuditoriaDoPainel.sucesso("agendamento.atualizar", id);
@@ -151,15 +180,7 @@ public class AgendamentoWebController {
         } catch (BusinessException e) {
             AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
             log.warn("Conflito ao atualizar agendamento id={}: {}", id, e.getMessage());
-            model.addAttribute("mensagemErro", e.getMessage());
-            model.addAttribute("titulo", "Editar Agendamento");
-            model.addAttribute("menuAtivo", "agendamentos");
-            model.addAttribute("agendamentoId", id);
-            model.addAttribute("statusAtual", request.getStatus());
-            model.addAttribute("bloqueado", false);
-            model.addAttribute("statusList", StatusAgendamento.values());
-            popularSelects(model);
-            return "agendamentos/editar";
+            return voltarAoFormularioDeEdicao(id, request, model, e.getMessage());
         } catch (Exception e) {
             AuditoriaDoPainel.falha("agendamento.atualizar", id, e);
             log.error("Erro inesperado ao atualizar agendamento id={}", id, e);
@@ -230,6 +251,62 @@ public class AgendamentoWebController {
             redirectAttributes.addFlashAttribute("mensagemErro", e.getMessage());
         }
         return "redirect:/web/agendamentos/listar";
+    }
+
+    private String voltarAoFormularioNovo(Model model, String mensagemErro) {
+        model.addAttribute("mensagemErro", mensagemErro);
+        model.addAttribute("titulo", "Novo Agendamento");
+        model.addAttribute("menuAtivo", "agendamentos");
+        popularSelects(model);
+        return "agendamentos/formulario";
+    }
+
+    /** Volta à edição com o que foi enviado; o status atual e o bloqueio vêm do banco, como ao abrir a tela. */
+    private String voltarAoFormularioDeEdicao(Long id, AgendamentoRequest request, Model model, String mensagemErro) {
+        StatusAgendamento statusAtual = statusGravado(id);
+        model.addAttribute("mensagemErro", mensagemErro);
+        model.addAttribute("titulo", "Editar Agendamento");
+        model.addAttribute("menuAtivo", "agendamentos");
+        model.addAttribute("agendamentoId", id);
+        model.addAttribute("statusAtual", statusAtual);
+        model.addAttribute("bloqueado", statusAtual == StatusAgendamento.CONCLUIDO
+                || statusAtual == StatusAgendamento.CANCELADO);
+        model.addAttribute("statusList", StatusAgendamento.values());
+        popularSelects(model);
+        return "agendamentos/editar";
+    }
+
+    /**
+     * Status gravado do agendamento, só para o selo e o bloqueio da tela. Se a leitura falhar (registro
+     * apagado no meio do caminho, banco fora), devolve null: a tela volta com a mensagem, sem o selo, em vez
+     * de virar página de erro depois de a recusa já estar registrada.
+     */
+    private StatusAgendamento statusGravado(Long id) {
+        try {
+            return agendamentoService.buscarPorId(id).getStatus();
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível ler o status do agendamento id={} para a tela de edição", id, e);
+            return null;
+        }
+    }
+
+    /**
+     * Mensagens dos campos recusados. Valor que não se converte (ex.: data malformada) vira "Valor inválido
+     * em ...", sem o texto técnico do Spring (que traz nomes de classes), e não repete o "obrigatório" do
+     * mesmo campo.
+     */
+    static String mensagemDeValidacao(BindingResult validacao) {
+        Set<String> naoConvertidos = validacao.getFieldErrors().stream()
+                .filter(FieldError::isBindingFailure).map(FieldError::getField).collect(Collectors.toSet());
+        return validacao.getAllErrors().stream()
+                .map(erro -> {
+                    if (erro instanceof FieldError campo && naoConvertidos.contains(campo.getField())) {
+                        return "Valor inválido em " + CAMPOS.getOrDefault(campo.getField(), campo.getField()) + ".";
+                    }
+                    return erro.getDefaultMessage();
+                })
+                .filter(java.util.Objects::nonNull).distinct().sorted()
+                .collect(Collectors.joining(" "));
     }
 
     private void popularSelects(Model model) {

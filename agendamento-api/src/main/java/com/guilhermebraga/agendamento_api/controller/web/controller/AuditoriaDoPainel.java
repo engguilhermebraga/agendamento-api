@@ -23,8 +23,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * </ul>
  * Sem dado pessoal de cliente: só o id, nunca nome, e-mail ou CPF, nem o texto da exceção (pode trazer o
  * que foi digitado) ou o link de ativação. Para ver: {@code docker compose logs -t app | grep AUDITORIA}.
- * Recusas que não chegam ao controller (sem permissão, sem token CSRF, valor que não se converte, como
- * um id com letras) não geram linha.
+ * Recusas que não chegam ao controller não geram linha: sem permissão, sem token CSRF ou um id do
+ * caminho que não se converte (ex.: {@code /web/clientes/abc/deletar}). Campo de formulário que não se
+ * converte gera {@code recusada motivo=validacao}.
  */
 final class AuditoriaDoPainel {
 
