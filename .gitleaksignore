@@ -7,7 +7,9 @@
 # Impressão digital com commit só para commits que já estão na main. Num PR ela não serve: o
 # merge squash cria outro commit na main, a impressão digital deixa de bater e o CI da main
 # fica vermelho. Para um falso positivo novo, ponha o comentário "gitleaks:allow" no fim da
-# própria linha (ex.: "# gitleaks:allow"), que acompanha o conteúdo.
+# própria linha (ex.: "# gitleaks:allow"), que acompanha o conteúdo. O comentário precisa estar
+# no commit que trouxe a linha (o scan lê cada commit): corrija esse commit (amend ou rebase)
+# em vez de mandar outro.
 #
 # Só entra aqui (ou ganha "gitleaks:allow") o que não é segredo, com o motivo e com o ok de
 # quem revisa o PR. Se o gitleaks achar um segredo de verdade, revogue-o (troque a senha ou a
