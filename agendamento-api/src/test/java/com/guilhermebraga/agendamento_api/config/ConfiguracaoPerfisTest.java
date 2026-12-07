@@ -158,6 +158,22 @@ class ConfiguracaoPerfisTest {
     }
 
     @Test
+    @DisplayName("JWT: sem JWT_EXPIRATION_MS o token vale 1 h, no app, no docker compose e no .env.example")
+    void validadePadraoDoJwt() throws IOException {
+        MutablePropertySources fontes = new MutablePropertySources();
+        fontes.addLast(new PropertiesPropertySource("base", carregar("application.properties")));
+        assertThat(new PropertySourcesPropertyResolver(fontes).getProperty("jwt.expiration-ms")).isEqualTo("3600000");
+
+        Path modulo = Path.of(System.getProperty("basedir", "."));
+        assertThat(Files.readString(modulo.resolve("../docker-compose.yml")))
+                .contains("JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}");
+        // Por linha, para não depender do fim de linha do checkout (LF ou CRLF)
+        assertThat(Files.readAllLines(modulo.resolve("../.env.example"), StandardCharsets.UTF_8))
+                .contains("JWT_EXPIRATION_MS=3600000")
+                .doesNotContain("JWT_EXPIRATION_MS=86400000");
+    }
+
+    @Test
     @DisplayName("Docker: a JVM roda no fuso da clínica (sem isso o container fica em UTC e as regras de horário erram)")
     void dockerComFusoDaClinica() throws IOException {
         Path modulo = Path.of(System.getProperty("basedir", "."));

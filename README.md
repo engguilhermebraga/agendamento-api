@@ -246,7 +246,7 @@ Resposta (`200`):
 }
 ```
 
-`expiracao` é o instante em que o token deixa de valer (o mesmo do claim `exp`), sempre em UTC no formato ISO-8601 com `Z`, qualquer que seja o fuso do servidor. Converta para o fuso local no cliente (ex.: `22:05:40Z` = `19:05:40` em Brasília). A validade vem de `JWT_EXPIRATION_MS`.
+`expiracao` é o instante em que o token deixa de valer (o mesmo do claim `exp`), sempre em UTC no formato ISO-8601 com `Z`, qualquer que seja o fuso do servidor. Converta para o fuso local no cliente (ex.: `22:05:40Z` = `19:05:40` em Brasília). A validade vem de `JWT_EXPIRATION_MS` (padrão de **1 h**). A API não renova o token: quando ele vence, as requisições recebem `401` e o cliente faz login de novo.
 
 Usar o token retornado no header de todas as requisições protegidas:
 
@@ -448,9 +448,11 @@ No perfil `prod`, as três são conferidas logo na inicialização, antes de qua
 | Variável | Obrigatória | Descrição |
 |---|---|---|
 | `JWT_SECRET` | Sim, fora dos perfis `dev`/`test` | Segredo HS512 com **pelo menos 64 bytes**. Sem ela (ou com menos de 64 bytes), a aplicação não sobe. |
-| `JWT_EXPIRATION_MS` | Não | Validade do token em milissegundos, de 1 a 30 dias. Padrão: `86400000` (24 h). |
+| `JWT_EXPIRATION_MS` | Não | Validade do token em milissegundos, de `1` a `86400000` (24 h); fora disso, a aplicação não sobe. Padrão: `3600000` (1 h). |
 
 Nos perfis `dev` e `test` (sem `prod` junto), sem `JWT_SECRET`, a aplicação gera uma chave aleatória a cada inicialização (os tokens deixam de valer quando ela reinicia). Os testes (`./mvnw test`) ignoram o `JWT_SECRET` da máquina.
+
+> **Por que 1 h e no máximo 24 h:** o token não pode ser revogado, ou seja, quem tiver um token o usa até ele vencer. A validade curta limita o tempo de uso de um token vazado. Quem já tem um `.env` com `JWT_EXPIRATION_MS=86400000` continua com 24 h até trocar o valor. **Valor acima de `86400000` (antes era aceito até 30 dias) impede a aplicação de subir:** baixe-o antes de atualizar. Renovação (refresh token), rotação e revogação são evoluções futuras.
 
 Gere o segredo numa linha só (o `tr` remove a quebra de linha que o base64 insere e que atrapalha arquivos `.env`):
 
@@ -498,7 +500,7 @@ O login do painel (`/web/login`) e o da API (`POST /api/v1/auth/login`) usam os 
 - **API bloqueada:** `429` no formato de erro da API, com `Retry-After`. Senha errada continua dando `401`.
 - As mesmas regras do portal valem aqui: a tentativa conta antes de conferir a senha, IPv6 pela rede `/64`, log com o IP e nunca o usuário, contadores em memória e a configuração de proxy (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal)). A lógica fica em `LimiteDeLogin`, reaproveitada pelos dois logins.
 
-> **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (24 h por padrão), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
+> **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (1 h por padrão, no máximo 24 h), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
 
 ### Acesso ao portal: ativação e redefinição de senha
 

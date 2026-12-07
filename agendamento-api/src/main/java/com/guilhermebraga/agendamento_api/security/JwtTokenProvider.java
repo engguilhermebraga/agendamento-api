@@ -28,7 +28,9 @@ import java.util.Optional;
  *       chave aleatória gerada a cada inicialização (os tokens deixam de valer no restart);</li>
  *   <li>ausente em qualquer outro perfil: a aplicação não sobe.</li>
  * </ul>
- * A validade do token vem de {@code jwt.expiration-ms} ({@code JWT_EXPIRATION_MS}), entre 1 ms e 30 dias.
+ * A validade do token vem de {@code jwt.expiration-ms} ({@code JWT_EXPIRATION_MS}): padrão de 1 h,
+ * aceita de 1 ms a 24 h. Como o token não pode ser revogado (vale até o {@code exp}), a validade curta
+ * limita o tempo de uso de um token vazado.
  */
 @Component
 public class JwtTokenProvider {
@@ -38,8 +40,14 @@ public class JwtTokenProvider {
     /** HS512 exige uma chave de pelo menos 512 bits. */
     static final int TAMANHO_MINIMO_SEGREDO_BYTES = 64;
 
-    /** Limite da validade do token: 30 dias (também evita overflow no cálculo da data). */
-    static final long EXPIRACAO_MAXIMA_MS = Duration.ofDays(30).toMillis();
+    /** Validade padrão do token: 1 h. Constante de compilação, para servir de padrão no {@code @Value}. */
+    static final long EXPIRACAO_PADRAO_MS = 3_600_000L;
+
+    /**
+     * Limite da validade do token: 24 h. Sem revogação, um token mais longo seria uma credencial
+     * que ninguém consegue cancelar por dias (o limite também evita overflow no cálculo da data).
+     */
+    static final long EXPIRACAO_MAXIMA_MS = Duration.ofHours(24).toMillis();
 
     /** Chave aleatória só em dev/test, e nunca se o perfil prod também estiver ativo. */
     private static final Profiles PERFIS_CHAVE_ALEATORIA = Profiles.of("(dev | test) & !prod");
@@ -49,13 +57,13 @@ public class JwtTokenProvider {
 
     public JwtTokenProvider(
         @Value("${jwt.secret:}") String secret,
-        @Value("${jwt.expiration-ms:86400000}") long expirationMs,
+        @Value("${jwt.expiration-ms:" + EXPIRACAO_PADRAO_MS + "}") long expirationMs,
         Environment environment
     ) {
         if (expirationMs <= 0 || expirationMs > EXPIRACAO_MAXIMA_MS) {
             throw new IllegalStateException(
                 "jwt.expiration-ms (JWT_EXPIRATION_MS) deve estar entre 1 e " + EXPIRACAO_MAXIMA_MS
-                + " ms (30 dias); valor atual: " + expirationMs);
+                + " ms (24 h); valor atual: " + expirationMs);
         }
         this.expirationMs = expirationMs;
         this.secretKey = criarChave(secret, environment);

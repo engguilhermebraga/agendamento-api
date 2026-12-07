@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Base64;
@@ -85,6 +86,19 @@ class ExpiracaoDoLoginIntegrationTest {
     @DisplayName("expiracao é o mesmo instante do claim exp do token (precisão de segundos)")
     void expiracaoIgualAoClaimExp() throws Exception {
         confereExpiracaoEmUtc(login());
+    }
+
+    @Test
+    @DisplayName("sem jwt.expiration-ms configurado, o token do login vale 1 h (padrão do JwtTokenProvider)")
+    void tokenValeUmaHoraPorPadrao() throws Exception {
+        // O exp é gravado em segundos (truncado), então a janela começa 1 s antes
+        Instant antes = Instant.now();
+        Instant expiracao = Instant.parse(JsonPath.read(login(), "$.expiracao"));
+        Instant depois = Instant.now();
+
+        assertThat(expiracao).isBetween(
+                antes.plus(Duration.ofHours(1)).minusSeconds(1),
+                depois.plus(Duration.ofHours(1)));
     }
 
     @Test

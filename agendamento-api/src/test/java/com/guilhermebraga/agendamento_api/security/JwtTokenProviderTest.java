@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.time.Duration;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.*;
@@ -141,11 +142,26 @@ class JwtTokenProviderTest {
     }
 
     @Test
-    @DisplayName("expiração acima de 30 dias: não sobe (evita overflow da data)")
+    @DisplayName("política de validade: padrão de 1 h e limite de 24 h")
+    void politicaDeValidade() {
+        assertThat(JwtTokenProvider.EXPIRACAO_PADRAO_MS).isEqualTo(Duration.ofHours(1).toMillis());
+        assertThat(JwtTokenProvider.EXPIRACAO_MAXIMA_MS).isEqualTo(Duration.ofHours(24).toMillis());
+    }
+
+    @Test
+    @DisplayName("expiração acima de 24 h: não sobe (token sem revogação não vale mais de um dia; evita overflow da data)")
     void expiracaoAcimaDoLimiteFalha() {
-        assertThatThrownBy(() -> new JwtTokenProvider(SEGREDO_VALIDO, Long.MAX_VALUE, ambiente("prod")))
+        long umDiaEUmMs = Duration.ofHours(24).toMillis() + 1;
+        assertThatThrownBy(() -> new JwtTokenProvider(SEGREDO_VALIDO, umDiaEUmMs, ambiente("prod")))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("30 dias");
+                .hasMessageContaining("jwt.expiration-ms")
+                .hasMessageContaining("24 h");
+        // O antigo limite (30 dias) e o valor que causaria overflow também são recusados
+        assertThatThrownBy(() -> new JwtTokenProvider(SEGREDO_VALIDO, Duration.ofDays(30).toMillis(), ambiente("prod")))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtTokenProvider(SEGREDO_VALIDO, Long.MAX_VALUE, ambiente("prod")))
+                .isInstanceOf(IllegalStateException.class);
+        // Exatamente 24 h ainda sobe
         assertThatCode(() -> new JwtTokenProvider(
                 SEGREDO_VALIDO, JwtTokenProvider.EXPIRACAO_MAXIMA_MS, ambiente("prod")))
                 .doesNotThrowAnyException();
