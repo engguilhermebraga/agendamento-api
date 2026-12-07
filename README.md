@@ -452,7 +452,7 @@ No perfil `prod`, as três são conferidas logo na inicialização, antes de qua
 
 Nos perfis `dev` e `test` (sem `prod` junto), sem `JWT_SECRET`, a aplicação gera uma chave aleatória a cada inicialização (os tokens deixam de valer quando ela reinicia). Os testes (`./mvnw test`) ignoram o `JWT_SECRET` da máquina.
 
-> **Por que 1 h e no máximo 24 h:** o token não pode ser revogado, ou seja, quem tiver um token o usa até ele vencer. A validade curta limita o tempo de uso de um token vazado. Quem já tem um `.env` com `JWT_EXPIRATION_MS=86400000` continua com 24 h até trocar o valor. **Valor acima de `86400000` (antes era aceito até 30 dias) impede a aplicação de subir:** baixe-o antes de atualizar. Renovação (refresh token), rotação e revogação são evoluções futuras.
+> **Por que 1 h e no máximo 24 h:** o token não pode ser revogado, ou seja, quem tiver um token o usa até ele vencer. A validade curta limita o tempo de uso de um token vazado. Quem já tem um `.env` com `JWT_EXPIRATION_MS=86400000` continua com 24 h até trocar o valor. **Valor acima de `86400000` (antes era aceito até 30 dias) impede a aplicação de subir:** baixe-o antes de atualizar. Atualizar não encurta tokens já emitidos; para invalidá-los, troque o `JWT_SECRET`. Renovação (refresh token), rotação e revogação são evoluções futuras.
 
 Gere o segredo numa linha só (o `tr` remove a quebra de linha que o base64 insere e que atrapalha arquivos `.env`):
 
@@ -500,7 +500,7 @@ O login do painel (`/web/login`) e o da API (`POST /api/v1/auth/login`) usam os 
 - **API bloqueada:** `429` no formato de erro da API, com `Retry-After`. Senha errada continua dando `401`.
 - As mesmas regras do portal valem aqui: a tentativa conta antes de conferir a senha, IPv6 pela rede `/64`, log com o IP e nunca o usuário, contadores em memória e a configuração de proxy (ver [Limite de tentativas do portal](#limite-de-tentativas-do-portal)). A lógica fica em `LimiteDeLogin`, reaproveitada pelos dois logins.
 
-> **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (1 h por padrão, no máximo 24 h), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
+> **Ao trocar uma senha por suspeita de vazamento, troque também o `JWT_SECRET`.** Os tokens já emitidos continuam válidos até expirar (1 h por padrão, no máximo 24 h para tokens emitidos a partir desta versão; um token emitido antes, com validade maior, vale até o próprio prazo), porque só dependem da assinatura. Um token de um usuário que deixou de existir (nome trocado) passa a ser tratado como requisição sem autenticação.
 
 ### Acesso ao portal: ativação e redefinição de senha
 
