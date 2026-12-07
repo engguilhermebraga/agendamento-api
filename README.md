@@ -480,7 +480,7 @@ Gere uma senha forte com `openssl rand -base64 24`.
 |---|---|---|
 | `AGENDAMENTO_DOCUMENTACAO_API` | `false` (`true` no perfil `dev`) | Liga o Swagger UI (`/swagger-ui.html`) e o documento OpenAPI (`/api-docs` e `/api-docs.yaml`). Desligada, essas rotas respondem `404`. |
 
-Em produção a documentação vem **desligada**, porque o Swagger é o mapa da API: mostra todas as rotas, os campos de cada uma e o formato do token. Ele não expõe dados nem abre acesso, porque as rotas continuam exigindo o token, mas não há motivo para entregar esse mapa por padrão. Para uma demonstração (ex.: o portfólio), ligue de propósito com `AGENDAMENTO_DOCUMENTACAO_API=true` no `.env` e desligue depois.
+Em produção a documentação vem **desligada**, porque o Swagger é o mapa da API: mostra todas as rotas, os campos de cada uma e o formato do token. Ele não expõe dados nem abre acesso, porque as rotas continuam exigindo o token, mas não há motivo para entregar esse mapa por padrão. Para uma demonstração (ex.: o portfólio), ligue de propósito com `AGENDAMENTO_DOCUMENTACAO_API=true`: no `.env`, com o Docker Compose, ou na linha do `java -jar`, rodando o JAR direto (`AGENDAMENTO_DOCUMENTACAO_API=true java -jar ...`). Desligue depois.
 
 ### CORS da API
 
