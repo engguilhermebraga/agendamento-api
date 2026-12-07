@@ -207,8 +207,8 @@ A configuração comum fica em `application.properties`, e cada perfil tem o seu
 |---|---|
 | Painel administrativo | http://localhost:8081/dashboard |
 | Portal do cliente | http://localhost:8081/portal |
-| Swagger UI | http://localhost:8081/swagger-ui.html |
-| OpenAPI JSON | http://localhost:8081/api-docs |
+| Swagger UI (perfil `dev`; no prod, ver [Documentação da API](#documentação-da-api-swagger)) | http://localhost:8081/swagger-ui.html |
+| OpenAPI JSON (idem) | http://localhost:8081/api-docs |
 | Console H2 (só no perfil `dev`) | http://localhost:8081/h2-console |
 
 ---
@@ -323,7 +323,7 @@ Base: `/api/v1/`
 
 Regra geral: todo `GET` exige `ROLE_USER` ou `ROLE_ADMIN`; `POST`, `PUT`, `PATCH` e `DELETE` exigem `ROLE_ADMIN`.
 
-> Documentação interativa completa disponível em `/swagger-ui.html` (botão **Authorize** para colar o token).
+> Documentação interativa completa disponível em `/swagger-ui.html` (botão **Authorize** para colar o token). Vem ligada no perfil `dev` e desligada em produção (ver [Documentação da API](#documentação-da-api-swagger)).
 
 ### Erros da API
 
@@ -473,6 +473,14 @@ export JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')"
 - Nos perfis `dev` e `test` (sem `prod` junto), quem não tiver as variáveis usa `admin/admin123` e `user/user123`, e a tela de login mostra essas credenciais. Os testes (`./mvnw test`) ignoram essas variáveis da máquina.
 
 Gere uma senha forte com `openssl rand -base64 24`.
+
+### Documentação da API (Swagger)
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `AGENDAMENTO_DOCUMENTACAO_API` | `false` (`true` no perfil `dev`) | Liga o Swagger UI (`/swagger-ui.html`) e o documento OpenAPI (`/api-docs` e `/api-docs.yaml`). Desligada, essas rotas respondem `404`. |
+
+Em produção a documentação vem **desligada**, porque o Swagger é o mapa da API: mostra todas as rotas, os campos de cada uma e o formato do token. Ele não expõe dados nem abre acesso, porque as rotas continuam exigindo o token, mas não há motivo para entregar esse mapa por padrão. Para uma demonstração (ex.: o portfólio), ligue de propósito com `AGENDAMENTO_DOCUMENTACAO_API=true` no `.env` e desligue depois.
 
 ### CORS da API
 
