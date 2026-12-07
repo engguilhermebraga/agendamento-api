@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ public class DataInitializer implements CommandLineRunner {
     private final ServicoService servicoService;
     private final AgendamentoService agendamentoService;
     private final HorarioFuncionamento horarioFuncionamento;
+    private final Environment environment;
 
     @Override
     public void run(String... args) {
@@ -186,7 +188,10 @@ public class DataInitializer implements CommandLineRunner {
         log.info("=================================================");
         log.info(" Dados de demonstração prontos!");
         log.info(" Interface web:  http://localhost:8081");
-        log.info(" Swagger UI:     http://localhost:8081/swagger-ui.html");
+        // Só quando a documentação está ligada (AGENDAMENTO_DOCUMENTACAO_API); desligada, a URL daria 404
+        if (environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, false)) {
+            log.info(" Swagger UI:     http://localhost:8081/swagger-ui.html");
+        }
         log.info(" H2 Console:     http://localhost:8081/h2-console");
         log.info("=================================================");
     }

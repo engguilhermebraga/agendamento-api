@@ -18,6 +18,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -171,6 +172,37 @@ class ConfiguracaoPerfisTest {
         assertThat(Files.readAllLines(modulo.resolve("../.env.example"), StandardCharsets.UTF_8))
                 .contains("JWT_EXPIRATION_MS=3600000")
                 .doesNotContain("JWT_EXPIRATION_MS=86400000");
+    }
+
+    /** Resolve uma propriedade como o Spring: variáveis de ambiente, o arquivo do perfil (se houver) e o base. */
+    private static String resolver(String chave, Map<String, Object> variaveis, String... arquivosDoPerfil) throws IOException {
+        MutablePropertySources fontes = new MutablePropertySources();
+        fontes.addLast(new MapPropertySource("variaveis", variaveis));
+        for (String arquivo : arquivosDoPerfil) {
+            fontes.addLast(new PropertiesPropertySource(arquivo, carregar(arquivo)));
+        }
+        fontes.addLast(new PropertiesPropertySource("base", carregar("application.properties")));
+        return new PropertySourcesPropertyResolver(fontes).getProperty(chave);
+    }
+
+    @Test
+    @DisplayName("documentação da API: desligada sem perfil e no prod, ligada no dev, e a variável liga ou desliga")
+    void documentacaoDaApiPorPerfil() throws IOException {
+        for (String chave : List.of("springdoc.api-docs.enabled", "springdoc.swagger-ui.enabled")) {
+            assertThat(resolver(chave, Map.of())).as("%s sem perfil", chave).isEqualTo("false");
+            assertThat(resolver(chave, Map.of(), "application-prod.properties")).as("%s no prod", chave).isEqualTo("false");
+            assertThat(resolver(chave, Map.of(), "application-dev.properties")).as("%s no dev", chave).isEqualTo("true");
+            assertThat(resolver(chave, Map.of("AGENDAMENTO_DOCUMENTACAO_API", "true"), "application-prod.properties"))
+                    .as("%s no prod com a variável", chave).isEqualTo("true");
+            assertThat(resolver(chave, Map.of("AGENDAMENTO_DOCUMENTACAO_API", "false"), "application-dev.properties"))
+                    .as("%s no dev com a variável", chave).isEqualTo("false");
+        }
+
+        Path modulo = Path.of(System.getProperty("basedir", "."));
+        assertThat(Files.readString(modulo.resolve("../docker-compose.yml")))
+                .contains("AGENDAMENTO_DOCUMENTACAO_API: ${AGENDAMENTO_DOCUMENTACAO_API:-false}");
+        assertThat(Files.readAllLines(modulo.resolve("../.env.example"), StandardCharsets.UTF_8))
+                .contains("AGENDAMENTO_DOCUMENTACAO_API=false");
     }
 
     @Test

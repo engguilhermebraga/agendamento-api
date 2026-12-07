@@ -203,6 +203,7 @@
                         <excludedEnvironmentVariable>ADMIN_PASSWORD</excludedEnvironmentVariable>
                         <excludedEnvironmentVariable>USER_USERNAME</excludedEnvironmentVariable>
                         <excludedEnvironmentVariable>USER_PASSWORD</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>AGENDAMENTO_DOCUMENTACAO_API</excludedEnvironmentVariable>
                     </excludedEnvironmentVariables>
                 </configuration>
             </plugin>

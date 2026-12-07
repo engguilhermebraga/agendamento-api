@@ -80,6 +80,36 @@ class DocumentacaoDaApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Swagger UI ligado continua com seus arquivos em /swagger-ui/**, e a cópia em /webjars/swagger-ui/** fica fechada")
+    void copiaDoSwaggerNosWebjarsFechada() throws Exception {
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mockMvc.perform(get("/swagger-ui/swagger-ui.css")).andExpect(status().isOk());
+        // Sem login: vai para o login, em vez de abrir a tela genérica do Swagger
+        mockMvc.perform(get("/webjars/swagger-ui/index.html"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/web/login"));
+        // O Bootstrap, nos mesmos WebJars, continua público
+        mockMvc.perform(get("/webjars/bootstrap/dist/css/bootstrap.min.css")).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /api-docs.yaml sem login devolve o mesmo documento em YAML (antes caía no login)")
+    void apiDocsEmYamlAbreSemLogin() throws Exception {
+        mockMvc.perform(get("/api-docs.yaml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("openapi:")))
+                .andExpect(content().string(containsString("/api/v1/auth/login")));
+    }
+
+    @Test
+    @DisplayName("/v3/api-docs (caminho padrão do springdoc, sem uso aqui) não é mais público: sem login vai para o login")
+    void caminhoPadraoDoSpringdocNaoEPublico() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/web/login"));
+    }
+
+    @Test
     @DisplayName("springdoc.paths-to-match=/api/v1/**: rotas do painel e do portal ficam fora do /api-docs")
     void soRotasDaApiNoApiDocs() throws Exception {
         List<String> caminhos = new ArrayList<>(openApi().path("paths").propertyNames());

@@ -79,7 +79,8 @@ import java.util.List;
  *       sessão muda de dono: no painel pelo {@code formLogin}; no portal, que entra pelo
  *       controller, pela {@link TrocaDeDonoDaSessao}.</li>
  *   <li>Sem CORS: painel, portal e o OpenAPI ({@code /api-docs}) são do próprio site. Ver {@link #webFilterChain}.</li>
- *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI,
+ *   <li>Públicos: portal do cliente (sessão própria, também com CSRF), Swagger UI (quando ligado por
+ *       {@code AGENDAMENTO_DOCUMENTACAO_API}),
  *       recursos estáticos (inclusive o Bootstrap em {@code /webjars/**}) e páginas de erro.</li>
  *   <li>Content-Security-Policy {@value #CSP_DA_WEB}: só roda script servido pelo próprio app,
  *       então um script injetado numa página não executa. Ver {@link #politicaDeConteudoDaWeb}.</li>
@@ -192,11 +193,15 @@ public class SecurityConfig {
 
                 // --- Login e recursos estáticos ---
                 auth.requestMatchers("/web/login", "/css/**", "/js/**", "/images/**", "/static/**", "/favicon.ico").permitAll();
+                // A cópia do Swagger UI nos WebJars não é usada (o springdoc serve em /swagger-ui/**):
+                // fechada sempre, para não abrir a tela do Swagger mesmo com a documentação desligada
+                auth.requestMatchers("/webjars/swagger-ui/**").denyAll();
                 // Bootstrap e Bootstrap Icons (WebJars), usados também nas telas sem login
                 auth.requestMatchers("/webjars/**").permitAll();
 
-                // --- Swagger UI e OpenAPI ---
-                auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**").permitAll();
+                // --- Swagger UI e OpenAPI (só existem com AGENDAMENTO_DOCUMENTACAO_API=true; senão, 404) ---
+                // /api-docs/** cobre /api-docs e /api-docs/swagger-config; /api-docs.yaml é o mesmo documento em YAML
+                auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/api-docs.yaml").permitAll();
 
                 // --- H2 Console (só no perfil dev) ---
                 if (h2Console) {
