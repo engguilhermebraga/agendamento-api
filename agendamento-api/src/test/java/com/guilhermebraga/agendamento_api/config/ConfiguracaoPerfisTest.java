@@ -21,6 +21,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -203,6 +205,18 @@ class ConfiguracaoPerfisTest {
                 .contains("AGENDAMENTO_DOCUMENTACAO_API: ${AGENDAMENTO_DOCUMENTACAO_API:-false}");
         assertThat(Files.readAllLines(modulo.resolve("../.env.example"), StandardCharsets.UTF_8))
                 .contains("AGENDAMENTO_DOCUMENTACAO_API=false");
+    }
+
+    @Test
+    @DisplayName("teste de restauração do backup usa a mesma imagem do MySQL do docker-compose.yml")
+    void restauracaoComAMesmaImagemDoMySql() throws IOException {
+        Path modulo = Path.of(System.getProperty("basedir", "."));
+        Matcher imagem = Pattern.compile("(?m)^\\s+image: (mysql:\\S+)$")
+                .matcher(Files.readString(modulo.resolve("../docker-compose.yml")));
+        assertThat(imagem.find()).as("imagem do MySQL no docker-compose.yml").isTrue();
+
+        assertThat(Files.readString(modulo.resolve("../deploy/testar-restauracao.sh")))
+                .contains("imagem=\"${MYSQL_IMAGEM:-" + imagem.group(1) + "}\"");
     }
 
     @Test

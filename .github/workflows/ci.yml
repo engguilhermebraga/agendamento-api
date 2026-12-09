@@ -67,6 +67,14 @@ jobs:
       - name: Build da imagem
         run: docker build --tag agendamento-api:ci agendamento-api
 
+      - name: Conferir os scripts de shell (shellcheck)
+        # backup, teste de restauração e gitleaks: erro de shell nesses scripts só apareceria em produção
+        run: shellcheck deploy/*.sh scripts/*.sh
+
+      - name: Testar os scripts de backup
+        # Recusas, leitura do .env, cifra, envio, reenvio e rotação, com docker/age/rclone falsos
+        run: scripts/testar-backup.sh
+
   gitleaks:
     name: Segredos no histórico (gitleaks)
     runs-on: ubuntu-latest
