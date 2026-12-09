@@ -147,8 +147,9 @@ Como funciona:
 - Todo dia o cron roda `deploy/backup.sh`. O dump é **cifrado com o `age` antes de tocar o disco**,
   com uma chave pública. Funciona como um cadeado aberto: o servidor consegue fechar, mas só a
   chave privada abre, e ela **nunca vai para o servidor**.
-- O arquivo cifrado (`backup-AAAA-MM-DD_HHMM.sql.gz.age`) fica numa pasta local, com rotação de
-  `BACKUP_DIAS` dias (padrão: 14). Uma cópia vai para um armazenamento externo pelo `rclone`. Se o
+- O arquivo cifrado (`backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age`, hora em UTC) fica numa pasta local,
+  com rotação de `BACKUP_DIAS` dias (padrão: 14). O script nunca sobrescreve um backup com o mesmo
+  nome: se já existir, sai com erro. Uma cópia vai para um armazenamento externo pelo `rclone`. Se o
   envio falhar, o script sai com erro no log do cron e a cópia local fica.
 - Uma vez por mês, na **sua máquina**, `deploy/testar-restauracao.sh` baixa o backup mais recente,
   abre com a chave privada, restaura num MySQL descartável e confere as tabelas e o histórico do
@@ -243,8 +244,10 @@ credencial, não a do servidor) e rode, na pasta do projeto:
 ```bash
 BACKUP_REMOTO=oci:agendamento-backups ./deploy/testar-restauracao.sh
 # ou um arquivo já baixado:
-./deploy/testar-restauracao.sh backup-AAAA-MM-DD_HHMM.sql.gz.age
+./deploy/testar-restauracao.sh backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age
 ```
+
+A hora no nome é em UTC (o `Z` no fim): 3h da manhã em Brasília aparece como `060000Z`.
 
 Precisa de `age`, `rclone` e Docker. A chave privada é lida de
 `~/.config/agendamento/backup-chave.txt` (ou de `BACKUP_CHAVE_PRIVADA`). A saída mostra quantas
@@ -253,15 +256,45 @@ arquivo corrompido ou banco sem o histórico do Flyway terminam com erro.
 
 ### 5.5 Restaurar em produção
 
-Da sua máquina, pare o app no servidor (para ninguém gravar durante a restauração), restaure por
-cima do banco e suba o app de novo:
+Tudo da sua máquina, na pasta do projeto.
+
+**1. Baixe e confira o backup** antes de mexer no servidor:
 
 ```bash
-ssh ubuntu@servidor "cd agendamento-api && docker compose stop app"
-age -d -i ~/.config/agendamento/backup-chave.txt backup-....sql.gz.age | gunzip \
-  | ssh ubuntu@servidor "cd agendamento-api && docker compose exec -T mysql sh -c 'MYSQL_PWD=\"\$MYSQL_PASSWORD\" mysql -u\"\$MYSQL_USER\" \"\$MYSQL_DATABASE\"'"
-ssh ubuntu@servidor "cd agendamento-api && docker compose start app"
+rclone lsf --include 'backup-*.sql.gz.age' oci:agendamento-backups | LC_ALL=C sort | tail -n 5
+rclone copy oci:agendamento-backups/backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age .
+./deploy/testar-restauracao.sh backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age   # precisa terminar em "restauração OK"
 ```
+
+O `LC_ALL=C` ordena byte a byte: no idioma da máquina, o `sort` ignora a pontuação e a ordem dos
+nomes pode não ser a das datas.
+
+**2. Restaure.** O bloco para o app (para ninguém gravar durante a restauração), confere que ele
+parou, restaura por cima do banco e só religa o app se todas as etapas derem certo:
+
+```bash
+(
+  set -euo pipefail
+  servidor=ubuntu@servidor
+  arquivo=backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age
+  chave=~/.config/agendamento/backup-chave.txt
+
+  ssh "$servidor" 'cd agendamento-api && docker compose stop app'
+  ssh "$servidor" 'cd agendamento-api && test -z "$(docker compose ps -q --status running app)"'
+  age -d -i "$chave" "$arquivo" | gunzip \
+    | ssh "$servidor" "cd agendamento-api && docker compose exec -T mysql sh -c 'MYSQL_PWD=\"\$MYSQL_PASSWORD\" mysql -u\"\$MYSQL_USER\" \"\$MYSQL_DATABASE\"'"
+  ssh "$servidor" 'cd agendamento-api && docker compose start app'
+  echo "restauração concluída, app religado"
+)
+```
+
+- Os parênteses rodam o bloco num shell à parte: o `set -e` (parar no primeiro erro) encerra só o
+  bloco, não o seu terminal. O `pipefail` faz uma falha do `age` ou do `gunzip` no começo do
+  encadeamento contar como erro, e não só a do `mysql` no fim.
+- **Se der erro, o app fica parado de propósito**: o banco pode estar restaurado pela metade, e é
+  melhor o sistema fora do ar do que gravando num banco inconsistente. Corrija a causa e rode o
+  bloco de novo. O dump do `mysqldump` apaga e recria cada tabela, então repetir é seguro.
+- O arquivo baixado continua cifrado. Apague-o quando terminar.
 
 O backup é aberto na sua máquina e chega ao servidor já aberto, pelo SSH: a chave privada não vai
 para o servidor. Um backup antigo, sem cifra (`.sql.gz`), entra pelo mesmo caminho, com

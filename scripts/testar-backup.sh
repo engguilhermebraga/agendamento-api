@@ -9,7 +9,8 @@
 set -uo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
-tmp="$(mktemp -d)"
+# Sem a pasta temporária, as versões falsas iriam para /bin: para antes de gravar qualquer coisa
+tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp"' EXIT
 falhas=0
 total=0
@@ -20,6 +21,8 @@ cat > "$tmp/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >> "$STUB_LOG"
 [[ "${STUB_DOCKER_FALHA:-}" == 1 ]] && { echo "service \"mysql\" is not running" >&2; exit 1; }
+# Simula outra execução gravando o mesmo nome enquanto este dump roda
+[[ -n "${STUB_DOCKER_CRIA:-}" ]] && printf 'outro' > "$STUB_DOCKER_CRIA"
 printf -- '-- dump falso\nINSERT INTO `clientes` VALUES (1,'"'"'Fulano'"'"');\n'
 EOF
 cat > "$tmp/bin/age" <<'EOF'
@@ -41,7 +44,13 @@ for f in "$origem"/backup-*.sql.gz.age; do
 done
 exit 0
 EOF
-chmod +x "$tmp/bin/"*
+# date fixo, só nos casos que põem $tmp/bin-data no PATH: dois backups no mesmo segundo
+mkdir -p "$tmp/bin-data"
+cat > "$tmp/bin-data/date" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$STUB_DATA"
+EOF
+chmod +x "$tmp/bin/"* "$tmp/bin-data/date"
 
 chave_ok="age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
 
@@ -82,6 +91,8 @@ esperar 'compgen -G "$caso/destino/backup-*.sql.gz" >/dev/null' "sem o .sql.gz"
 esperar 'gunzip -c "$caso"/destino/backup-*.sql.gz | grep -q "INSERT INTO"' "dump não está no arquivo"
 esperar '[[ "$saida" == *"AVISO: sem BACKUP_REMOTO"* ]]' "sem o aviso"
 esperar '! grep -qE "^(age|rclone)" "$STUB_LOG"' "chamou age ou rclone"
+esperar 'compgen -G "$caso/destino/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]Z.sql.gz" >/dev/null' \
+  "nome fora do formato backup-AAAA-MM-DD_HHMMSSZ: $(ls "$caso/destino")"
 fim_do_caso
 
 novo_caso "chave e remoto no .env com comentário, aspas e CRLF: cifra, não grava aberto e envia" \
@@ -158,6 +169,23 @@ esperar '! compgen -G "$caso/destino/backup-2000-*" >/dev/null' "não apagou os 
 esperar '[[ $(ls "$caso/destino" | wc -l) -eq 1 ]]' "deveria sobrar só o do dia: $(ls "$caso/destino")"
 fim_do_caso
 
+novo_caso "mesmo nome já gravado: recusa antes do dump e não sobrescreve" "BACKUP_CHAVE_PUBLICA=$chave_ok\n"
+printf 'original' > "$caso/destino/backup-2030-01-01_030000Z.sql.gz.age"
+executar STUB_DATA=2030-01-01_030000Z PATH="$tmp/bin-data:$tmp/bin:$PATH"
+esperar '[[ $codigo -eq 1 && "$saida" == *"já existe"* ]]' "código $codigo, esperado 1"
+esperar '[[ "$(cat "$caso/destino/backup-2030-01-01_030000Z.sql.gz.age")" == original ]]' "sobrescreveu o backup"
+esperar '! grep -q "^docker" "$STUB_LOG"' "chegou a fazer o dump"
+fim_do_caso
+
+novo_caso "mesmo nome gravado durante o dump: sai com erro, não sobrescreve e não deixa .parcial" \
+  "BACKUP_CHAVE_PUBLICA=$chave_ok\n"
+executar STUB_DATA=2030-01-01_030000Z PATH="$tmp/bin-data:$tmp/bin:$PATH" \
+  STUB_DOCKER_CRIA="$caso/destino/backup-2030-01-01_030000Z.sql.gz.age"
+esperar '[[ $codigo -eq 1 && "$saida" == *"nada foi sobrescrito"* ]]' "código $codigo, esperado 1"
+esperar '[[ "$(cat "$caso/destino/backup-2030-01-01_030000Z.sql.gz.age")" == outro ]]' "sobrescreveu o backup"
+esperar '! compgen -G "$caso/destino/*.parcial*" >/dev/null' "deixou .parcial"
+fim_do_caso
+
 # --- testar-restauracao.sh (recusas antes de subir o MySQL) ---------------------------------
 rodar_restauracao() {
   export STUB_LOG="$tmp/restauracao.log"; : > "$STUB_LOG"
@@ -179,6 +207,13 @@ rodar_restauracao BACKUP_CHAVE_PRIVADA="$tmp/chave.txt" BACKUP_REMOTO=oci:balde 
 esperar '[[ $codigo -eq 1 && "$saida" == *"data no futuro"* ]]' "código $codigo"
 esperar '! grep -q "^rclone copy" "$STUB_LOG"' "baixou o arquivo"
 esperar '! grep -q "^docker run" "$STUB_LOG"' "subiu o MySQL"
+fim_do_caso
+
+nome="restauração: escolhe o mais recente entre nomes antigos (_HHMM) e novos (_HHMMSSZ)"; total=$((total + 1)); erros=()
+rodar_restauracao BACKUP_CHAVE_PRIVADA="$tmp/chave.txt" BACKUP_REMOTO=oci:balde \
+  STUB_RCLONE_LSF="backup-2001-01-01_0300.sql.gz.age backup-2001-01-01_030000Z.sql.gz.age backup-2000-12-31_235959Z.sql.gz.age"
+esperar '[[ "$saida" != *"data no futuro"* ]]' "recusou um backup do passado"
+esperar '[[ "$saida" == *"baixando backup-2001-01-01_030000Z.sql.gz.age"* ]]' "escolheu o arquivo errado"
 fim_do_caso
 
 echo

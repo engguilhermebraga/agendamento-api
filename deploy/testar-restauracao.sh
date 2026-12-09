@@ -12,6 +12,9 @@
 # Guia: docs/deploy.md
 set -euo pipefail
 umask 077
+# Ordem byte a byte no sort e no [[ > ]]: no locale da máquina (ex.: pt_BR) a pontuação é ignorada
+# e um nome antigo (_HHMM.) passaria à frente de um novo do mesmo minuto (_HHMMSSZ.)
+export LC_ALL=C
 
 chave_privada="${BACKUP_CHAVE_PRIVADA:-$HOME/.config/agendamento/backup-chave.txt}"
 remoto="${BACKUP_REMOTO:-}"
@@ -44,7 +47,8 @@ if [[ -z "$arquivo" ]]; then
     echo "ERRO: passe o arquivo do backup ou defina BACKUP_REMOTO." >&2
     exit 1
   fi
-  # Os nomes têm a data (backup-AAAA-MM-DD_HHMM), então a ordem alfabética é a cronológica
+  # Os nomes têm a data em UTC (backup-AAAA-MM-DD_HHMMSSZ), então a ordem alfabética é a
+  # cronológica. Um nome antigo, sem segundos (_HHMM), fica antes do novo do mesmo minuto ("." < "0").
   ultimo="$(rclone lsf --files-only --include 'backup-*.sql.gz.age' "$remoto" | sort | tail -n 1)"
   if [[ -z "$ultimo" ]]; then
     echo "ERRO: nenhum backup cifrado em $remoto." >&2
@@ -52,7 +56,8 @@ if [[ -z "$arquivo" ]]; then
   fi
   # Um nome com data no futuro ficaria sempre como "o mais recente": pode ter sido plantado por
   # quem conhece a chave pública (ela está no servidor). Recusa em vez de restaurar.
-  if [[ "$ultimo" > "backup-$(date +%Y-%m-%d_%H%M).sql.gz.age" ]]; then
+  # Compara em UTC, como o backup.sh grava: o fuso desta máquina não importa.
+  if [[ "$ultimo" > "backup-$(date -u +%Y-%m-%d_%H%M%SZ).sql.gz.age" ]]; then
     echo "ERRO: $ultimo tem data no futuro; confira o remoto antes de restaurar." >&2
     exit 1
   fi
@@ -99,8 +104,16 @@ if [[ "$aplicadas" -lt 1 || "$falhas" -ne 0 ]]; then
 fi
 
 echo "migrations do Flyway: $aplicadas aplicadas, nenhuma com falha"
+# Cada consulta numa atribuição própria: o set -e não vale para um comando dentro da lista do for
+# ou de um argumento do printf, e uma falha ali terminaria em "restauração OK".
+tabelas="$(sql -e 'SHOW TABLES')"
+if [[ -z "$tabelas" ]]; then
+  echo "ERRO: o banco restaurado não tem tabelas." >&2
+  exit 1
+fi
 echo "linhas por tabela:"
-for tabela in $(sql -e 'SHOW TABLES'); do
-  printf '  %-24s %s\n' "$tabela" "$(sql -e "SELECT COUNT(*) FROM \`$tabela\`")"
+for tabela in $tabelas; do
+  linhas="$(sql -e "SELECT COUNT(*) FROM \`$tabela\`")"
+  printf '  %-24s %s\n' "$tabela" "$linhas"
 done
 echo "restauração OK: $(basename "$arquivo")"

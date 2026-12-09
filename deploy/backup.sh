@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Backup do banco de produção (docker-compose.prod.yml), feito para rodar pelo cron.
 #   ./deploy/backup.sh [pasta-de-destino]        (padrão: ~/backups-agendamento)
-# Grava backup-AAAA-MM-DD_HHMM.sql.gz, legível só pelo seu usuário, e apaga os com mais de
+# Grava backup-AAAA-MM-DD_HHMMSSZ.sql.gz, legível só pelo seu usuário, e apaga os com mais de
 # BACKUP_DIAS dias (padrão: 14). Se o mysqldump falhar, sai com erro e não deixa arquivo pela metade.
+# A data do nome é em UTC (o Z no fim): a ordem dos nomes é a mesma em qualquer fuso, também na
+# máquina que testa a restauração. Nunca sobrescreve um backup já gravado com o mesmo nome.
 #
 # Cópia cifrada fora do servidor (gate E5), lida do ambiente ou do .env do projeto:
 #   BACKUP_CHAVE_PUBLICA  chave pública do age (age1...). O dump é cifrado antes de tocar o disco:
@@ -64,8 +66,15 @@ for comando in "${precisa[@]}"; do
 done
 
 mkdir -p "$destino"
-final="$destino/backup-$(date +%Y-%m-%d_%H%M).sql.gz${chave:+.age}"
-parcial="$final.parcial"
+final="$destino/backup-$(date -u +%Y-%m-%d_%H%M%SZ).sql.gz${chave:+.age}"
+# Mesmo nome = mesmo segundo. Sobrescrever trocaria o backup local, mas o envio pularia o novo (o
+# remoto já tem esse nome) e o script diria que deu certo com o dump antigo no remoto.
+if [[ -e "$final" ]]; then
+  echo "ERRO: $final já existe; rode de novo daqui a um segundo." >&2
+  exit 1
+fi
+# Um .parcial por execução: duas no mesmo segundo não escrevem no mesmo arquivo
+parcial="$final.parcial.$$"
 trap 'rm -f "$parcial"' EXIT
 
 # Com a chave, cifra no próprio pipe; sem ela, só compacta
@@ -79,7 +88,12 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T mysql \
   sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces -u"$MYSQL_USER" "$MYSQL_DATABASE"' \
   | gzip | cifrar > "$parcial"
 
-mv "$parcial" "$final"
+# ln no lugar de mv: falha se o nome já existir (outra execução no mesmo segundo), sem sobrescrever
+if ! ln "$parcial" "$final"; then
+  echo "ERRO: $final apareceu durante o backup (outra execução ao mesmo tempo?); nada foi sobrescrito." >&2
+  exit 1
+fi
+rm -f "$parcial"
 echo "backup gravado em $final"
 
 if [[ -n "$chave" ]] && compgen -G "$destino/backup-*.sql.gz" >/dev/null; then
