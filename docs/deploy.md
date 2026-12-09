@@ -130,21 +130,172 @@ Com o `COMPOSE_FILE` no `.env`, os comandos abaixo já usam os dois arquivos.
   docker compose up -d
   ```
 
-- **Backup do banco:** `./deploy/backup.sh` grava `backup-AAAA-MM-DD_HHMM.sql.gz` em
-  `~/backups-agendamento` (ou na pasta passada como argumento), legível só pelo seu usuário, e apaga
-  os com mais de 14 dias (`BACKUP_DIAS`). Se o dump falhar, o script sai com erro e não deixa arquivo
-  pela metade. Para rodar todo dia às 3h, no `crontab -e`:
-
-  ```
-  0 3 * * * /home/ubuntu/agendamento-api/deploy/backup.sh >> /home/ubuntu/backup-agendamento.log 2>&1
-  ```
-
-  Troque o caminho pelo da sua pasta. O script entra sozinho na pasta do projeto, então o cron pode
-  rodar de qualquer lugar. O backup fica no mesmo disco do servidor: com dados reais de clientes,
-  leve uma cópia cifrada para fora da máquina (ex.: `gpg` ou `age` e um armazenamento externo).
-- **Restaurar um backup:**
-  `gunzip -c backup-....sql.gz | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"'`
+- **Backup do banco:** ver [5. Backup fora do servidor](#5-backup-fora-do-servidor).
 - Os logs dos containers têm teto (3 arquivos de 10 MB por serviço), para não encher o disco.
 - Os limites de tentativa ficam em memória e zeram a cada reinício do app.
 - Os certificados do Caddy ficam no volume `caddy-dados`. Não apague esse volume à toa: o
   Let's Encrypt limita quantos certificados um mesmo nome pode pedir por semana.
+
+## 5. Backup fora do servidor
+
+O backup precisa cumprir três coisas: ser **automático**, ficar **fora do servidor** e ter a
+**restauração testada**. Um backup no mesmo disco some junto com o servidor (disco, conta
+bloqueada, comando errado ou invasão). E um backup que nunca foi restaurado é só uma promessa.
+
+Como funciona:
+
+- Todo dia o cron roda `deploy/backup.sh`. O dump é **cifrado com o `age` antes de tocar o disco**,
+  com uma chave pública. Funciona como um cadeado aberto: o servidor consegue fechar, mas só a
+  chave privada abre, e ela **nunca vai para o servidor**.
+- O arquivo cifrado (`backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age`, hora em UTC) fica numa pasta local,
+  com rotação de `BACKUP_DIAS` dias (padrão: 14). O script nunca sobrescreve um backup com o mesmo
+  nome: se já existir, sai com erro. Uma cópia vai para um armazenamento externo pelo `rclone`. Se o
+  envio falhar, o script sai com erro no log do cron e a cópia local fica.
+- Uma vez por mês, na **sua máquina**, `deploy/testar-restauracao.sh` baixa o backup mais recente,
+  abre com a chave privada, restaura num MySQL descartável e confere as tabelas e o histórico do
+  Flyway. Esse MySQL é apagado no fim.
+
+Proteções do script:
+
+- Com `BACKUP_REMOTO` e sem `BACKUP_CHAVE_PUBLICA`, ele **recusa**, porque backup aberto não sai
+  do servidor.
+- Sem as duas variáveis, ele funciona como antes (só local, sem cifra) e avisa no log.
+
+> **Perder a chave privada torna todos os backups ilegíveis.** Guarde uma cópia dela fora do
+> computador, por exemplo num gerenciador de senhas.
+
+### 5.1 Chaves (na sua máquina)
+
+```bash
+sudo apt install age
+mkdir -p ~/.config/agendamento
+age-keygen -o ~/.config/agendamento/backup-chave.txt   # chave privada: fica só com você
+chmod 600 ~/.config/agendamento/backup-chave.txt
+age-keygen -y ~/.config/agendamento/backup-chave.txt   # mostra a chave pública (age1...)
+```
+
+### 5.2 Armazenamento externo (Object Storage da Oracle)
+
+A cota Always Free da Oracle inclui Object Storage, na mesma conta do servidor. O `rclone` também
+fala com AWS S3, Backblaze B2, Google Drive e outros: muda só a configuração do remoto.
+
+1. **Bucket privado:** crie um bucket (ex.: `agendamento-backups`) no compartimento usado pela API
+   compatível com S3 (por padrão, o raiz).
+2. **Retenção:** crie uma regra de ciclo de vida (*lifecycle*) que apague os objetos com mais de
+   30 dias. A regra precisa da política
+   `Allow service objectstorage-<região> to manage object-family in tenancy`.
+3. **Credencial só de envio** para o servidor: um usuário próprio (ex.: `backup-agendamento`) num
+   grupo com uma política que deixe só criar e listar objetos nesse bucket. Assim, quem invadir o
+   servidor **não consegue apagar** os backups antigos.
+
+   ```
+   Allow group backup-agendamento to manage objects in tenancy where all {target.bucket.name='agendamento-backups', any {request.permission='OBJECT_CREATE', request.permission='OBJECT_INSPECT'}}
+   ```
+
+   Gere uma *Customer Secret Key* para esse usuário (é o par chave de acesso + segredo do S3).
+
+No servidor:
+
+```bash
+sudo apt install age rclone
+rclone config   # n (novo) → nome: oci → tipo: s3 → provider: Other
+                # access_key_id e secret_access_key: os da Customer Secret Key
+                # region: a do servidor (ex.: sa-saopaulo-1)
+                # endpoint: https://<namespace>.compat.objectstorage.<região>.oraclecloud.com
+                # Em "Edit advanced config": no_check_bucket = true (a credencial não lista
+                # buckets) e no_head = true (não lê o objeto depois de enviar; só cria e lista)
+```
+
+O `rclone config` grava o segredo em `~/.config/rclone/rclone.conf`, legível só pelo seu usuário,
+e o segredo não fica no histórico do shell. No `.env` do projeto:
+
+```
+BACKUP_CHAVE_PUBLICA=age1...
+BACKUP_REMOTO=oci:agendamento-backups
+```
+
+`BACKUP_CHAVE_PUBLICA` é a chave pública do passo 5.1. Os backups antigos, sem cifra
+(`backup-*.sql.gz`), continuam na pasta até a rotação: o script avisa no log enquanto eles existirem.
+Apague-os quando a cópia cifrada estiver conferida.
+
+Teste uma vez à mão (`./deploy/backup.sh`) e confira no console da Oracle se o arquivo chegou.
+Rode de novo: o segundo envio precisa passar sem erro, porque o script pula o que já está no remoto
+(`--ignore-existing`, comparando só pelo nome) e a credencial não sobrescreve nada. Se uma noite o
+envio falhar, o backup daquela noite vai junto no envio seguinte.
+Esta configuração da Oracle segue a documentação do `rclone` e da Oracle. Os scripts foram
+conferidos com um remoto local: valide o envio no primeiro deploy.
+
+### 5.3 Cron (no servidor)
+
+Para rodar todo dia às 3h, no `crontab -e`:
+
+```
+0 3 * * * /home/ubuntu/agendamento-api/deploy/backup.sh >> /home/ubuntu/backup-agendamento.log 2>&1
+```
+
+Troque o caminho pelo da sua pasta. O script entra sozinho na pasta do projeto e lê as variáveis
+`BACKUP_*` do `.env`, sem executar o arquivo. Por isso o cron pode rodar de qualquer lugar.
+
+### 5.4 Teste de restauração (na sua máquina, todo mês)
+
+Na sua máquina, configure um remoto do `rclone` com **leitura** no bucket (a sua própria
+credencial, não a do servidor) e rode, na pasta do projeto:
+
+```bash
+BACKUP_REMOTO=oci:agendamento-backups ./deploy/testar-restauracao.sh
+# ou um arquivo já baixado:
+./deploy/testar-restauracao.sh backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age
+```
+
+A hora no nome é em UTC (o `Z` no fim): 3h da manhã em Brasília aparece como `060000Z`.
+
+Precisa de `age`, `rclone` e Docker. A chave privada é lida de
+`~/.config/agendamento/backup-chave.txt` (ou de `BACKUP_CHAVE_PRIVADA`). A saída mostra quantas
+migrations e quantas linhas por tabela voltaram, e termina com `restauração OK`. Chave errada,
+arquivo corrompido ou banco sem o histórico do Flyway terminam com erro.
+
+### 5.5 Restaurar em produção
+
+Tudo da sua máquina, na pasta do projeto.
+
+**1. Baixe e confira o backup** antes de mexer no servidor:
+
+```bash
+rclone lsf --include 'backup-*.sql.gz.age' oci:agendamento-backups | LC_ALL=C sort | tail -n 5
+rclone copy oci:agendamento-backups/backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age .
+./deploy/testar-restauracao.sh backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age   # precisa terminar em "restauração OK"
+```
+
+O `LC_ALL=C` ordena byte a byte: no idioma da máquina, o `sort` ignora a pontuação e a ordem dos
+nomes pode não ser a das datas.
+
+**2. Restaure.** O bloco para o app (para ninguém gravar durante a restauração), confere que ele
+parou, restaura por cima do banco e só religa o app se todas as etapas derem certo:
+
+```bash
+(
+  set -euo pipefail
+  servidor=ubuntu@servidor
+  arquivo=backup-AAAA-MM-DD_HHMMSSZ.sql.gz.age
+  chave=~/.config/agendamento/backup-chave.txt
+
+  ssh "$servidor" 'cd agendamento-api && docker compose stop app'
+  ssh "$servidor" 'cd agendamento-api && test -z "$(docker compose ps -q --status running app)"'
+  age -d -i "$chave" "$arquivo" | gunzip \
+    | ssh "$servidor" "cd agendamento-api && docker compose exec -T mysql sh -c 'MYSQL_PWD=\"\$MYSQL_PASSWORD\" mysql -u\"\$MYSQL_USER\" \"\$MYSQL_DATABASE\"'"
+  ssh "$servidor" 'cd agendamento-api && docker compose start app'
+  echo "restauração concluída, app religado"
+)
+```
+
+- Os parênteses rodam o bloco num shell à parte: o `set -e` (parar no primeiro erro) encerra só o
+  bloco, não o seu terminal. O `pipefail` faz uma falha do `age` ou do `gunzip` no começo do
+  encadeamento contar como erro, e não só a do `mysql` no fim.
+- **Se der erro, o app fica parado de propósito**: o banco pode estar restaurado pela metade, e é
+  melhor o sistema fora do ar do que gravando num banco inconsistente. Corrija a causa e rode o
+  bloco de novo. O dump do `mysqldump` apaga e recria cada tabela, então repetir é seguro.
+- O arquivo baixado continua cifrado. Apague-o quando terminar.
+
+O backup é aberto na sua máquina e chega ao servidor já aberto, pelo SSH: a chave privada não vai
+para o servidor. Um backup antigo, sem cifra (`.sql.gz`), entra pelo mesmo caminho, com
+`gunzip -c` no lugar do `age -d ... | gunzip`.
